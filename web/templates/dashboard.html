@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rudaw:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: linear-gradient(-45deg, #047857, #065f46, #064e3b, #022c22);
+            background-size: 400% 400%; animation: gradientBG 15s ease infinite; min-height: 100vh; color: white;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .glass {
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px;
+        }
+        .nav-glass {
+            background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="pb-20">
+    <audio id="bgMusicDash" loop autoplay><source src="/static/music.mp3" type="audio/mpeg"></audio>
+
+    <nav class="nav-glass p-4 sticky top-0 z-50 flex justify-between items-center shadow-lg">
+        <div class="font-black text-xl text-emerald-400">ستۆدیۆی کوردستان</div>
+        <div class="flex items-center gap-3">
+            <button onclick="toggleNotifications()" class="relative bg-purple-500/80 hover:bg-purple-600 px-4 py-2 rounded-xl font-bold backdrop-blur-sm transition">
+                🔔
+                <span id="notifBadge" class="hidden absolute -top-2 -right-2 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">0</span>
+            </button>
+            <span class="text-sm opacity-90 hidden md:block">بەخێربێیت، {{ teacher['name'] }}</span>
+            <a href="/logout" class="bg-red-500/80 hover:bg-red-600 px-4 py-2 rounded-xl text-sm font-bold backdrop-blur-sm transition">دەرچوون</a>
+        </div>
+    </nav>
+
+    <div id="notificationPanel" class="fixed top-20 left-1/2 -translate-x-1/2 w-96 max-w-[90vw] glass hidden flex-col z-50 max-h-96 overflow-hidden shadow-2xl">
+        <div class="bg-purple-600/90 p-4 font-bold flex justify-between items-center backdrop-blur-sm">
+            <span>🔔 ئاگادارکردنەوەکان</span>
+            <button onclick="toggleNotifications()" class="text-white hover:text-red-300 transition">✕</button>
+        </div>
+        <div id="notificationList" class="p-4 overflow-y-auto flex flex-col gap-2 max-h-80"></div>
+    </div>
+
+    <div class="container mx-auto p-4 grid grid-cols-1 md:grid-cols-3 gap-6 mt-4">
+        <div class="glass p-6 border-r-4 border-blue-400">
+            <div class="text-emerald-200 text-sm font-bold">کۆی وانەکان</div>
+            <div class="text-3xl font-black mt-2">{{ balance['total_fees']|int }} <span class="text-sm font-normal">دینار</span></div>
+        </div>
+        <div class="glass p-6 border-r-4 border-green-400">
+            <div class="text-emerald-200 text-sm font-bold">پارەی دراو</div>
+            <div class="text-3xl font-black mt-2">{{ balance['total_paid']|int }} <span class="text-sm font-normal">دینار</span></div>
+        </div>
+        <div class="glass p-6 border-r-4 {% if balance['debt'] > 0 %}border-red-500{% else %}border-gray-400{% endif %}">
+            <div class="text-emerald-200 text-sm font-bold">قەرز (ماوە)</div>
+            <div class="text-3xl font-black mt-2 {% if balance['debt'] > 0 %}text-red-400{% endif %}">
+                {{ balance['debt']|int }} <span class="text-sm font-normal">دینار</span>
+            </div>
+        </div>
+
+        <div class="glass p-6 md:col-span-1">
+            <h3 class="text-xl font-bold mb-6 border-b border-white/20 pb-3 flex items-center gap-2">
+                <span>📅</span> تۆمارکردنی وانە
+            </h3>
+            <form id="bookingForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm text-emerald-200 mb-1">بەروار</label>
+                    <input type="date" id="date" name="date" class="w-full bg-white/10 border border-white/20 rounded-xl p-3 text-white focus:bg-white/20 focus:border-emerald-400 outline-none transition" required>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm text-emerald-200 mb-1">دەستپێک</label>
+                        <input type="time" id="start_time" name="start_time" class="w-full bg-white/10 border border-white/20 rounded-xl p-3 text-white focus:bg-white/20 focus:border-emerald-400 outline-none transition" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-emerald-200 mb-1">کۆتایی</label>
+                        <input type="time" id="end_time" name="end_time" class="w-full bg-white/10 border border-white/20 rounded-xl p-3 text-white focus:bg-white/20 focus:border-emerald-400 outline-none transition" required>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-xl font-black shadow-lg transition transform active:scale-95 mt-2">
+                    تۆمارکردن ✅
+                </button>
+                <div id="msgBox" class="text-sm mt-4 text-center font-bold hidden p-3 rounded-xl"></div>
+            </form>
+        </div>
+
+        <div class="glass p-6 md:col-span-2">
+            <h3 class="text-xl font-bold mb-6 border-b border-white/20 pb-3 flex items-center gap-2">
+                <span>📋</span> وانەکانی داهاتوو
+            </h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="text-emerald-200 border-b border-white/10">
+                            <th class="p-3">بەروار</th>
+                            <th class="p-3">کات</th>
+                            <th class="p-3">ماوە</th>
+                            <th class="p-3">دۆخ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        {% for c in classes %}
+                        <tr class="border-b border-white/5 hover:bg-white/5 transition">
+                            <td class="p-3 font-bold">{{ c['date'] }}</td>
+                            <td class="p-3">{{ c['start_time'] }} - {{ c['end_time'] }}</td>
+                            <td class="p-3">{{ c['duration_hours'] }} کاژێر</td>
+                            <td class="p-3">
+                                <span class="bg-blue-500/20 text-blue-200 px-3 py-1 rounded-full text-xs border border-blue-500/30">
+                                    {{ c['status'] }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="p-8 text-center text-white/50">هیچ وانەیەک نییە</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-purple-600 text-white w-16 h-16 rounded-full shadow-2xl hover:bg-purple-700 transition flex items-center justify-center text-3xl z-50 animate-bounce">
+        🤖
+    </button>
+
+    <div id="chatBox" class="fixed bottom-24 right-6 w-80 glass hidden flex-col border border-white/30 z-50 overflow-hidden shadow-2xl">
+        <div class="bg-purple-600/90 p-4 font-bold flex justify-between items-center backdrop-blur-sm">
+            <span>AI Assistant</span>
+            <button onclick="toggleChat()" class="text-white hover:text-red-300 transition">✕</button>
+        </div>
+        <div id="chatHistory" class="p-4 h-64 overflow-y-auto flex flex-col gap-3 scrollbar-thin">
+            <div class="bg-purple-500/20 p-3 rounded-xl rounded-tl-none self-start max-w-[85%] text-sm border border-purple-500/30">
+                سڵاو! چۆن یارمەتیت بدەم؟
+            </div>
+        </div>
+        <div class="p-3 border-t border-white/10 flex gap-2 bg-black/20">
+            <input type="text" id="chatInput" placeholder="پرسیار..." class="flex-1 bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-400">
+            <button onclick="sendChat()" class="bg-purple-600 px-4 rounded-xl text-white font-bold hover:bg-purple-700 transition">></button>
+        </div>
+    </div>
+
+    <script>
+        var audio = document.getElementById("bgMusicDash");
+        audio.volume = 0.4;
+        document.body.addEventListener('click', () => audio.play());
+        document.body.addEventListener('touchstart', () => audio.play());
+
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('msgBox');
+            msg.classList.remove('hidden', 'bg-green-500/20', 'text-green-200', 'bg-red-500/20', 'text-red-200');
+            msg.innerText = "⏳ چاوەڕێبە...";
+            msg.classList.remove('hidden');
+            const formData = new FormData(e.target);
+            const res = await fetch('/book', { method: 'POST', body: formData });
+            const data = await res.json();
+            msg.innerText = data.message;
+            if(data.success) {
+                msg.classList.add('bg-green-500/20', 'text-green-200');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                msg.classList.add('bg-red-500/20', 'text-red-200');
+            }
+        });
+
+        function toggleChat() {
+            const box = document.getElementById('chatBox');
+            box.classList.toggle('hidden');
+            box.classList.toggle('flex');
+        }
+
+        // --- SMART MEMORY LOGIC ---
+        let chatContext = []; // Stores recent messages
+
+        async function sendChat() {
+            const inp = document.getElementById('chatInput');
+            const text = inp.value;
+            if(!text) return;
+
+            const hist = document.getElementById('chatHistory');
+            hist.innerHTML += `<div class="bg-white/10 p-3 rounded-xl rounded-tr-none self-end max-w-[85%] text-sm border border-white/20">${text}</div>`;
+            inp.value = '';
+            hist.scrollTop = hist.scrollHeight;
+
+            // Add user message to history
+            chatContext.push("User: " + text);
+            if(chatContext.length > 6) chatContext.shift(); // Keep limit
+
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    message: text,
+                    history: chatContext // Send memory to server
+                })
+            });
+            const data = await res.json();
+
+            // Add AI response to history
+            chatContext.push("AI: " + data.response);
+
+            hist.innerHTML += `<div class="bg-purple-500/20 p-3 rounded-xl rounded-tl-none self-start max-w-[85%] text-sm border border-purple-500/30">${data.response}</div>`;
+            hist.scrollTop = hist.scrollHeight;
+        }
+
+        // Notifications System
+        async function loadNotifications() {
+            const res = await fetch('/api/notifications');
+            const data = await res.json();
+            const list = document.getElementById('notificationList');
+            const badge = document.getElementById('notifBadge');
+
+            const unreadCount = data.notifications.filter(n => n.status === 'unread').length;
+
+            if (unreadCount > 0) {
+                badge.classList.remove('hidden');
+                badge.innerText = unreadCount;
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (data.notifications.length === 0) {
+                list.innerHTML = '<div class="text-center text-white/50 py-4">هیچ ئاگادارکردنەوەیەک نییە</div>';
+            } else {
+                list.innerHTML = data.notifications.map(n => {
+                    const isUnread = n.status === 'unread';
+                    return `<div class="p-3 rounded-xl ${isUnread ? 'bg-purple-500/30 border border-purple-400/50' : 'bg-white/5'} text-sm">
+                        ${isUnread ? '<span class="text-purple-300 font-bold">🆕</span> ' : ''}${n.message}
+                        <div class="text-xs text-white/50 mt-1">${new Date(n.created_at).toLocaleString('en-GB')}</div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        function toggleNotifications() {
+            const panel = document.getElementById('notificationPanel');
+            panel.classList.toggle('hidden');
+            panel.classList.toggle('flex');
+
+            if (!panel.classList.contains('hidden')) {
+                loadNotifications();
+                // Mark as read after viewing
+                setTimeout(async () => {
+                    await fetch('/api/notifications/mark_read', { method: 'POST' });
+                    loadNotifications();
+                }, 2000);
+            }
+        }
+
+        // Load notifications on page load and refresh every 30 seconds
+        loadNotifications();
+        setInterval(loadNotifications, 30000);
+    </script>
+</body>
+</html>

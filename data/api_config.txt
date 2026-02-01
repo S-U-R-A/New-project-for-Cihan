@@ -1,0 +1,6 @@
+{
+  "gemini": {
+    "key": "AIzaSyCkNGdEo39lYk_nqYxxUdF7wNaSQJYi4a8",
+    "updated_at": "2026-02-01T17:17:45.463278"
+  }
+}

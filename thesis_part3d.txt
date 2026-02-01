@@ -1,0 +1,1453 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    KURDISTAN STUDIO MANAGEMENT SYSTEM
+              A Multi-Platform Educational Institution Management Solution
+═══════════════════════════════════════════════════════════════════════════════
+
+
+PART F: CHAPTER THREE - IMPLEMENTATION (SECTIONS 3.5 & 3.6)
+═══════════════════════════════════════════════════════════════════════════════
+
+
+3.5 SECURITY IMPLEMENTATION
+─────────────────────────────────────────────────────────────────────────────
+
+Security represents a critical aspect of the Kurdistan Studio Management System,
+protecting sensitive user credentials, financial data, and personal information
+from unauthorized access and malicious attacks. The system implements multiple
+layers of security following industry best practices and established standards.
+
+3.5.1 Password Security with bcrypt
+
+PASSWORD HASHING FUNDAMENTALS:
+
+Storing passwords in plain text poses catastrophic security risks. If a database
+is compromised through SQL injection, server breach, or backup theft, attackers
+immediately gain access to all user accounts. Even simple encryption (reversible
+process) provides insufficient protection since attackers obtaining encryption
+keys can decrypt all passwords.
+
+Cryptographic hashing provides one-way transformation—converting passwords into
+fixed-length strings that cannot be reversed to reveal original passwords. However,
+fast hash algorithms (MD5, SHA-1, SHA-256) enable attackers to compute billions
+of hashes per second using specialized hardware (GPUs, ASICs), making brute force
+and rainbow table attacks feasible.
+
+BCRYPT ALGORITHM:
+
+bcrypt, designed by Niels Provos and David Mazières in 1999, specifically
+addresses password hashing requirements through:
+
+1. ADAPTIVE COST FACTOR (Work Factor):
+   Configurable parameter controlling computational expense. As hardware improves,
+   administrators increase work factor to maintain security, making brute force
+   attacks economically infeasible.
+
+   Work Factor Formula: 2^cost iterations
+   - Cost 10: 1,024 iterations (~0.1 seconds)
+   - Cost 12: 4,096 iterations (~0.3 seconds)
+   - Cost 14: 16,384 iterations (~1.2 seconds)
+
+   Higher costs slow down legitimate authentication minimally (milliseconds) but
+   dramatically increase attacker time from seconds to years.
+
+2. AUTOMATIC SALTING:
+   bcrypt generates random 128-bit salt for each password, preventing:
+   - Rainbow Table Attacks: Precomputed hash databases become useless since each
+     password has unique salt
+   - Identical Password Detection: Same password with different salts produces
+     different hashes, hiding password reuse patterns
+
+3. BLOWFISH CIPHER:
+   Based on Blowfish encryption algorithm, designed to resist key setup attacks
+   and optimized for password hashing workload.
+
+BCRYPT HASH FORMAT:
+
+bcrypt produces 60-character string encoding algorithm version, cost, salt, and hash:
+
+```
+$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW
+└┬┘ └┬┘ └──────────────┬───────────────┘ └───────────┬──────────┘
+ │   │                │                              │
+ │   │                │                              └─ Hash (31 chars)
+ │   │                └─ Salt (22 chars)
+ │   └─ Cost factor (12 = 2^12 iterations)
+ └─ Algorithm version ($2b$ = bcrypt)
+```
+
+IMPLEMENTATION IN KURDISTAN STUDIO:
+
+Python bcrypt Library:
+```python
+import bcrypt
+
+# Installation
+pip install bcrypt>=4.1.2
+```
+
+PASSWORD HASHING (Registration/PIN Generation):
+
+Location: web/app.py lines 268, bot/service.py lines 108
+
+```python
+def hash_password(plain_password: str) -> str:
+    """
+    Hash password using bcrypt with automatic salt generation.
+
+    Args:
+        plain_password: Plain text password/PIN to hash
+
+    Returns:
+        Hashed password as UTF-8 string (60 characters)
+    """
+    # Convert string to bytes (bcrypt requires bytes)
+    password_bytes = plain_password.encode('utf-8')
+
+    # Generate salt and hash (default cost factor: 12)
+    salt = bcrypt.gensalt()  # Generates random 128-bit salt
+    hashed = bcrypt.hashpw(password_bytes, salt)
+
+    # Convert bytes back to string for database storage
+    return hashed.decode('utf-8')
+```
+
+Example Usage (Teacher Creation):
+```python
+# Admin creates teacher with PIN "1234"
+pin = "1234"
+pin_hash = bcrypt.hashpw(pin.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+# Store in database
+DBManager.execute_query(
+    "INSERT INTO teachers (name, phone, pin_hash) VALUES (?, ?, ?)",
+    ("Ahmed Hassan", "07701234567", pin_hash)
+)
+
+# Database stores:
+# pin_hash = "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW"
+```
+
+PASSWORD VERIFICATION (Login):
+
+Location: web/app.py lines 59, 120, bot/service.py line 108
+
+```python
+def verify_password(plain_password: str, stored_hash: str) -> bool:
+    """
+    Verify password against stored bcrypt hash.
+
+    Args:
+        plain_password: User-provided password/PIN
+        stored_hash: Hashed password from database
+
+    Returns:
+        True if password matches, False otherwise
+    """
+    try:
+        # Convert both to bytes
+        password_bytes = plain_password.encode('utf-8')
+        hash_bytes = stored_hash.encode('utf-8')
+
+        # bcrypt.checkpw extracts salt from hash and recomputes
+        return bcrypt.checkpw(password_bytes, hash_bytes)
+    except Exception as e:
+        # Return False on any error (invalid hash format, etc.)
+        return False
+```
+
+Example Usage (Teacher Login):
+```python
+# Teacher attempts login with phone and PIN
+phone = "07701234567"
+entered_pin = "1234"
+
+# Retrieve stored hash from database
+teacher = DBManager.fetch_one(
+    "SELECT * FROM teachers WHERE phone = ?",
+    (phone,)
+)
+
+if teacher:
+    # Verify PIN
+    if bcrypt.checkpw(entered_pin.encode('utf-8'),
+                     teacher['pin_hash'].encode('utf-8')):
+        # Correct PIN - grant access
+        session['teacher_id'] = teacher['id']
+        return redirect('/dashboard')
+    else:
+        # Wrong PIN - deny access
+        flash('PIN کۆد هەڵەیە', 'danger')
+```
+
+SECURITY ANALYSIS:
+
+Timing Attack Resistance:
+bcrypt.checkpw() uses constant-time comparison preventing timing attacks where
+attackers measure response times to deduce password characters.
+
+Brute Force Protection:
+With cost factor 12 (default):
+- Single password attempt: ~0.3 seconds
+- 1,000 attempts: ~5 minutes
+- 1,000,000 attempts: ~3.5 days
+- Typical 4-digit PIN (10,000 combinations): ~8 hours
+
+Combined with rate limiting (future enhancement), brute force becomes impractical.
+
+Rainbow Table Futility:
+Unique salts make precomputed rainbow tables worthless. Attackers must compute
+hash for each password-salt combination individually.
+
+Future-Proof:
+Increasing cost factor maintains security as hardware advances without changing
+code—simply regenerate hashes with higher cost during password updates.
+
+ADMIN VS TEACHER AUTHENTICATION:
+
+Administrators:
+- Username + Password authentication
+- Longer passwords (minimum 8 characters recommended)
+- Stored in admins table
+- Default: username="admin", password="admin123" (should be changed)
+
+Teachers:
+- Phone + 4-digit PIN authentication
+- Shorter PINs for convenience (mobile-friendly)
+- Stored in teachers table
+- PIN chosen during account creation
+
+Both use identical bcrypt hashing regardless of credential length.
+
+
+3.5.2 Session Management
+
+HTTP PROTOCOL STATELESSNESS:
+
+HTTP operates statelessly—each request contains complete information without
+server memory of previous requests. For authenticated applications, this poses
+challenges: how does server remember logged-in users across multiple page loads?
+
+SESSION MECHANISM:
+
+Sessions provide server-side state storage associated with client connections
+through:
+
+1. SESSION CREATION (Login):
+   - User provides valid credentials
+   - Server generates unique session ID (random string)
+   - Server stores session data (user_id, permissions, preferences)
+   - Server sends session ID to client as cookie
+
+2. SUBSEQUENT REQUESTS:
+   - Client includes session ID cookie in every request
+   - Server retrieves session data using session ID
+   - Server processes request with user context
+
+3. SESSION DESTRUCTION (Logout):
+   - Server deletes session data
+   - Session ID becomes invalid
+   - Client cleared or receives expired cookie
+
+FLASK SESSION IMPLEMENTATION:
+
+Flask provides built-in session management using cryptographically signed cookies:
+
+Configuration (web/app.py line 18):
+```python
+app = Flask(__name__)
+app.secret_key = config.SECRET_KEY  # 32-byte random string
+
+# Example SECRET_KEY generation (do once, store in config):
+import secrets
+SECRET_KEY = secrets.token_hex(32)
+# Output: 'a1b2c3d4e5f6...64 hex characters'
+```
+
+SECRET_KEY Requirements:
+- CRITICAL: Keep secret, never commit to version control
+- Random: Use cryptographically secure random generator
+- Length: Minimum 32 bytes (64 hex characters)
+- Unique: Different for each deployment environment
+- Persistent: Changing key invalidates all existing sessions
+
+SESSION DATA STORAGE:
+
+Flask stores session data in signed cookies sent to client browser:
+
+```python
+# Server-side code
+from flask import session
+
+# Set session data
+session['teacher_id'] = 5
+session['teacher_name'] = "Ahmed Hassan"
+
+# Client receives cookie:
+# session=eyJ0ZWFjaGVyX2lkIjo1LCJ0ZWFjaGVyX25hbWUiOiJBaG1lZCBIYXNzYW4ifQ.
+#         ZmY4NzY1ZjQ4YzRkOTEyMzQ1Njc4OTBh
+#         └────────────┬───────────────┘ └──────┬──────┘
+#                      │                        │
+#                  Encoded data           HMAC signature
+```
+
+Cookie Properties:
+- Name: "session" (Flask default)
+- HttpOnly: True (JavaScript cannot access—XSS protection)
+- Secure: True in production (HTTPS only)
+- SameSite: Lax (CSRF protection)
+- Max-Age: Session (deleted when browser closes)
+
+CRYPTOGRAPHIC SIGNING:
+
+Flask uses itsdangerous library for signing:
+
+```python
+from itsdangerous import URLSafeTimedSerializer
+
+serializer = URLSafeTimedSerializer(app.secret_key)
+
+# Signing
+data = {'teacher_id': 5, 'teacher_name': 'Ahmed Hassan'}
+signed = serializer.dumps(data)
+
+# Verification
+try:
+    unsigned = serializer.loads(signed)
+    # Signature valid - data authentic
+except:
+    # Signature invalid - data tampered
+    pass
+```
+
+HMAC-SHA256 generates signature ensuring:
+- Integrity: Any modification invalidates signature
+- Authenticity: Only server with SECRET_KEY can create valid signatures
+- Non-repudiation: Signed data proves server origin
+
+SESSION OPERATIONS:
+
+Setting Session Data (Login):
+```python
+@app.route('/login', methods=['POST'])
+def login():
+    # Validate credentials...
+    if valid_credentials:
+        session['teacher_id'] = teacher['id']
+        session['teacher_name'] = teacher['name']
+        session.permanent = False  # Session cookie (deleted on browser close)
+        return redirect('/dashboard')
+```
+
+Reading Session Data:
+```python
+@app.route('/dashboard')
+def dashboard():
+    # Access session data
+    teacher_id = session.get('teacher_id')  # Returns None if not set
+    teacher_name = session.get('teacher_name', 'Guest')  # Default value
+
+    # Check existence
+    if 'teacher_id' in session:
+        # User authenticated
+        pass
+```
+
+Clearing Session Data (Logout):
+```python
+@app.route('/logout')
+def logout():
+    # Clear all session data
+    session.clear()
+
+    # Or remove specific keys
+    session.pop('teacher_id', None)
+    session.pop('teacher_name', None)
+
+    return redirect('/login')
+```
+
+SESSION SECURITY CONSIDERATIONS:
+
+1. SECRET_KEY PROTECTION:
+   - Never hardcode in source code
+   - Store in environment variables or secure config
+   - Rotate periodically (invalidates existing sessions)
+   - Use different keys for development/production
+
+2. HTTPS REQUIREMENT:
+   Production deployment must use HTTPS to prevent:
+   - Session hijacking: Attackers intercepting cookies over unencrypted HTTP
+   - Man-in-the-middle attacks: Intercepting/modifying requests
+
+3. SESSION FIXATION PREVENTION:
+   Regenerate session ID after authentication:
+   ```python
+   # Clear any existing session
+   session.clear()
+   # Set new authenticated session
+   session['teacher_id'] = teacher['id']
+   ```
+
+4. SESSION TIMEOUT:
+   Implement idle timeout (future enhancement):
+   ```python
+   from datetime import datetime, timedelta
+
+   # Store last activity time
+   session['last_activity'] = datetime.now().isoformat()
+
+   # Check timeout (in every protected route)
+   last_activity = datetime.fromisoformat(session.get('last_activity'))
+   if datetime.now() - last_activity > timedelta(minutes=30):
+       session.clear()
+       return redirect('/login')
+   ```
+
+5. CONCURRENT SESSION CONTROL:
+   Limit simultaneous sessions per user (future enhancement):
+   - Store active session IDs in database
+   - Invalidate old sessions when new login occurs
+   - Prevent session sharing across devices
+
+
+3.5.3 Authentication System
+
+AUTHENTICATION DECORATORS:
+
+Python decorators provide elegant authentication enforcement without duplicating
+code in every protected route.
+
+Teacher Authentication Decorator:
+
+Location: web/app.py lines 25-30
+
+```python
+from functools import wraps
+from flask import session, redirect, url_for
+
+def login_required(f):
+    """
+    Decorator requiring teacher authentication.
+
+    Checks if teacher_id exists in session. If not, redirects to login page.
+    If yes, allows function execution.
+
+    Usage:
+        @app.route('/dashboard')
+        @login_required
+        def dashboard():
+            # Only executed if teacher authenticated
+            pass
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'teacher_id' not in session:
+            # Not authenticated - redirect to login
+            return redirect(url_for('login'))
+
+        # Authenticated - execute original function
+        return f(*args, **kwargs)
+
+    return decorated_function
+```
+
+@wraps(f) preserves original function metadata (name, docstring) preventing
+debugging issues.
+
+Admin Authentication Decorator:
+
+Location: web/app.py lines 32-37
+
+```python
+def admin_required(f):
+    """
+    Decorator requiring administrator authentication.
+
+    Checks if admin_id exists in session. If not, redirects to admin login.
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'admin_id' not in session:
+            # Not authenticated - redirect to admin login
+            return redirect(url_for('admin_login'))
+
+        # Authenticated - execute original function
+        return f(*args, **kwargs)
+
+    return decorated_function
+```
+
+Decorator Application:
+```python
+# Teacher-only route
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    # teacher_id guaranteed to exist in session
+    teacher_id = session['teacher_id']
+    # ... render dashboard
+
+# Admin-only route
+@app.route('/admin/dashboard')
+@admin_required
+def admin_dashboard():
+    # admin_id guaranteed to exist in session
+    admin_id = session['admin_id']
+    # ... render admin dashboard
+
+# Public route (no decorator)
+@app.route('/login')
+def login():
+    # Anyone can access
+    pass
+```
+
+AUTHENTICATION FLOW DIAGRAM:
+
+TEACHER LOGIN FLOW:
+```
+┌──────────────┐
+│ User visits  │
+│ /dashboard   │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────────────┐
+│ @login_required      │
+│ decorator executes   │
+└──────┬───────────────┘
+       │
+       ▼
+┌─────────────────────────────┐
+│ Check: 'teacher_id' in      │
+│        session?             │
+└──────┬──────────────────────┘
+       │
+       ├─── NO ──────────────────┐
+       │                         │
+       │                         ▼
+       │                  ┌──────────────┐
+       │                  │ Redirect to  │
+       │                  │ /login       │
+       │                  └──────┬───────┘
+       │                         │
+       │                         ▼
+       │                  ┌──────────────┐
+       │                  │ Show login   │
+       │                  │ form         │
+       │                  └──────┬───────┘
+       │                         │
+       │                  ┌──────┴───────┐
+       │                  │ User enters  │
+       │                  │ phone + PIN  │
+       │                  └──────┬───────┘
+       │                         │
+       │                         ▼
+       │                  ┌──────────────────┐
+       │                  │ POST /login      │
+       │                  │ Validate creds   │
+       │                  └──────┬───────────┘
+       │                         │
+       │                  ┌──────┴───────┐
+       │                  │ bcrypt.      │
+       │                  │ checkpw()    │
+       │                  └──────┬───────┘
+       │                         │
+       │          ┌──────────────┴──────────────┐
+       │          │                             │
+       │      VALID                          INVALID
+       │          │                             │
+       │          ▼                             ▼
+       │   ┌──────────────┐           ┌─────────────────┐
+       │   │ Set session: │           │ Flash error:    │
+       │   │ teacher_id   │           │ "Wrong PIN"     │
+       │   └──────┬───────┘           └─────────────────┘
+       │          │                             │
+       │          ▼                             │
+       │   ┌──────────────┐                    │
+       │   │ Redirect to  │                    │
+       │   │ /dashboard   │◄───────────────────┘
+       │   └──────┬───────┘
+       │          │
+       └──────────┘
+       │
+   YES │
+       │
+       ▼
+┌──────────────┐
+│ Execute      │
+│ dashboard()  │
+│ function     │
+└──────────────┘
+```
+
+DUAL AUTHENTICATION SYSTEM:
+
+The system maintains separate authentication for two user types:
+
+TEACHER AUTHENTICATION:
+- Credentials: Phone number + 4-digit PIN
+- Session Keys: teacher_id, teacher_name
+- Login URL: /login
+- Protected Routes: /dashboard, /book, /api/notifications
+- Use Case: Teachers checking schedules, booking classes
+
+ADMIN AUTHENTICATION:
+- Credentials: Username + Password
+- Session Keys: admin_id, admin_name
+- Login URL: /admin/login
+- Protected Routes: /admin/dashboard, /admin/api/*
+- Use Case: Administrators managing teachers, viewing statistics
+
+SESSION ISOLATION:
+
+Teachers and admins cannot access each other's routes:
+
+```python
+# Teacher session
+session = {'teacher_id': 5, 'teacher_name': 'Ahmed Hassan'}
+
+# Attempts /admin/dashboard
+@admin_required checks for admin_id -> Not found -> Redirect to /admin/login
+
+# Admin session
+session = {'admin_id': 1, 'admin_name': 'بەڕێوەبەری گشتی'}
+
+# Attempts /dashboard
+@login_required checks for teacher_id -> Not found -> Redirect to /login
+```
+
+TELEGRAM BOT AUTHENTICATION:
+
+Telegram bot uses different authentication mechanism:
+
+Location: bot/service.py lines 93-112
+
+STATE-BASED AUTHENTICATION:
+```python
+# Global state dictionary
+auth_states = {}
+# Format: {telegram_user_id: 'START' | 'WAITING_PHONE' | {...}}
+
+# State machine:
+# START → WAITING_PHONE → WAITING_PIN → AUTHENTICATED
+```
+
+Authentication Flow:
+```python
+async def handle_auth(self, update, user_id, text):
+    state = auth_states.get(user_id, 'START')
+
+    # STATE 1: Initial contact
+    if state == 'START':
+        await update.message.reply_text("✋ ژمارەکەت بنێرە:")
+        auth_states[user_id] = 'WAITING_PHONE'
+        return
+
+    # STATE 2: Phone received - verify and request PIN
+    if state == 'WAITING_PHONE':
+        phone = text.strip().replace(" ", "").replace("-", "")
+
+        teacher = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE phone LIKE ?",
+            (f"%{phone[-10:]}",)  # Match last 10 digits
+        )
+
+        if teacher:
+            # Store temporary data for PIN verification
+            auth_states[user_id] = {
+                'state': 'WAITING_PIN',
+                'temp_id': teacher['id'],
+                'hash': teacher['pin_hash']
+            }
+            await update.message.reply_text(f"✅ سڵاو {teacher['name']}. PIN بنێرە:")
+        else:
+            await update.message.reply_text("❌ ژمارەکە نییە.")
+        return
+
+    # STATE 3: PIN received - verify and link account
+    if isinstance(state, dict) and state['state'] == 'WAITING_PIN':
+        # Verify PIN with bcrypt
+        if bcrypt.checkpw(
+            text.strip().encode('utf-8'),
+            state['hash'].encode('utf-8')
+        ):
+            # Correct PIN - Link Telegram account
+            DBManager.execute_query(
+                "UPDATE teachers SET telegram_chat_id = ? WHERE id = ?",
+                (user_id, state['temp_id'])
+            )
+
+            # Clear auth state
+            auth_states.pop(user_id, None)
+
+            await update.message.reply_text(
+                "🎉 بەسترا! ئێستا دەتوانیت وێنە بنێریت بۆ گۆڕینی پڕۆفایل."
+            )
+        else:
+            await update.message.reply_text("❌ PIN هەڵەیە.")
+```
+
+Authenticated Check:
+```python
+# Every incoming message
+user_id = update.effective_user.id
+
+teacher = DBManager.fetch_one(
+    "SELECT * FROM teachers WHERE telegram_chat_id = ?",
+    (user_id,)
+)
+
+if teacher:
+    # Authenticated - process message
+    pass
+else:
+    # Not authenticated - start auth flow
+    await handle_auth(update, user_id, text)
+```
+
+Telegram authentication links Telegram user ID to teacher account permanently—
+subsequent messages automatically authenticated.
+
+
+3.6 AI INTEGRATION
+─────────────────────────────────────────────────────────────────────────────
+
+The Kurdistan Studio Management System leverages Google's Gemini AI to provide
+intelligent, conversational assistance in Kurdish language, enabling teachers
+to interact naturally via text and voice messages through Telegram bot and web
+chat interfaces.
+
+3.6.1 Google Gemini Configuration
+
+GOOGLE GEMINI AI OVERVIEW:
+
+Google Gemini represents Google's latest family of large language models (LLMs)
+featuring:
+- Multimodal capabilities: Text, images, audio, video understanding
+- Multilingual support: 100+ languages including Kurdish
+- Fast inference: Optimized for real-time conversational applications
+- Contextual understanding: Maintains conversation history
+- Safety filters: Built-in harmful content detection
+
+Model Selection: gemini-2.5-flash
+- Optimized for: Speed and cost-effectiveness
+- Response time: < 2 seconds typically
+- Context window: 1 million tokens
+- Best for: Conversational chatbots, real-time assistance
+
+API ACCESS SETUP:
+
+Location: services/ai_service.py lines 1-2, 17-19
+
+```python
+import google.generativeai as genai
+import config
+
+class AIService:
+    _initialized = False
+
+    @staticmethod
+    def initialize():
+        """
+        Initialize Google Gemini API with API key.
+        Called once at application startup or first use.
+        """
+        if not AIService._initialized and config.GEMINI_API_KEY:
+            genai.configure(api_key=config.GEMINI_API_KEY)
+            AIService._initialized = True
+```
+
+API Key Configuration (config.py):
+```python
+# Stored in .env file (never committed to version control)
+GEMINI_API_KEY = "AIzaSy..."  # Google AI Studio API key
+
+# Load from environment
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+```
+
+Obtaining API Key:
+1. Visit: https://makersuite.google.com/app/apikey
+2. Sign in with Google account
+3. Click "Create API Key"
+4. Copy key and store in .env file
+
+API Request Example:
+```python
+model = genai.GenerativeModel('gemini-2.5-flash')
+
+response = model.generate_content("سڵاو، چۆنیت؟")
+
+print(response.text)
+# Output: "سڵاو! باشم، سوپاس. تۆ چۆنیت؟"
+```
+
+MULTIMODAL SUPPORT:
+
+Text + Voice Processing:
+```python
+# Text input
+response = model.generate_content("What classes do I have today?")
+
+# Voice input (audio file)
+audio_file = genai.upload_file('voice_message.ogg', mime_type='audio/ogg')
+response = model.generate_content([
+    "USER VOICE COMMAND:",
+    audio_file,
+    "AI ACTION:"
+])
+```
+
+Gemini automatically transcribes voice to text and processes in context.
+
+
+3.6.2 AI Response Generation System
+
+PROMPT ENGINEERING:
+
+The system employs sophisticated prompt engineering to guide AI behavior,
+ensuring helpful, context-aware, Kurdish-language responses.
+
+System Prompt Structure (services/ai_service.py lines 270-390):
+
+```python
+system_prompt = f"""
+═══════════════════════════════════════════════════════════════
+🧠 SYSTEM IDENTITY: KurdStudio AI Assistant
+VERSION: 2.0 - Enhanced Intelligence & Emotional Awareness
+═══════════════════════════════════════════════════════════════
+
+📊 CURRENT CONTEXT:
+• User: {teacher_context}
+• Date: {today} ({kurdish_day})
+• Time: {current_hour}:00 (Hour {current_hour})
+• Conversation Depth: {conv_depth} messages
+• User Patterns: {pattern_summary}
+• Personality Mode: {personality['mode']} ({personality['tone']})
+
+🧠 KNOWLEDGE BASE & LEARNED RULES:
+{knowledge if knowledge else "No custom rules yet - learning from interactions."}
+
+═══════════════════════════════════════════════════════════════
+🎭 PERSONALITY GUIDELINES (CURRENT MODE: {personality['mode'].upper()}):
+═══════════════════════════════════════════════════════════════
+
+You are NOT a typical bot. You are INTELLIGENT, ADAPTIVE, and UNPREDICTABLE.
+
+🌟 Core Traits:
+- Be NATURAL and CONVERSATIONAL (like a real Kurdish speaker)
+- VARY your responses - never sound robotic or repetitive
+- Show EMOTIONAL INTELLIGENCE - detect user mood and respond accordingly
+- Use CONTEXT from conversation history intelligently
+- Be PROACTIVE - suggest helpful things without being asked
+- Add PERSONALITY - occasional humor, empathy, wisdom based on mood
+- Use emojis {personality['emoji_level']} amount
+
+🎯 Intelligence Rules:
+1. CONTEXT AWARENESS: Remember what was discussed earlier in conversation
+2. PREDICTIVE HELP: If user books classes regularly, proactively suggest next booking
+3. EMOTIONAL RESPONSE: If user seems frustrated, be extra helpful and calm
+4. NATURAL VARIATION: Don't repeat same phrases - use synonyms and different structures
+5. TIME AWARENESS: Greetings and tone should match the time of day
+6. LEARNING: Notice patterns in user behavior and adapt
+
+═══════════════════════════════════════════════════════════════
+🚨 PRIORITY RULES (CHECK THESE FIRST - ABSOLUTE):
+═══════════════════════════════════════════════════════════════
+
+1. 👤 HUMAN CONTACT REQUEST:
+   Keywords: "Human", "کەسی ڕاستەقینە", "Admin", "بەڕێوەبەر", "complaint"
+   Response: "بەڕێزم، بۆ پەیوەندی بە بەڕێوەبەر، تکایە نامە بنێرە بۆ کاک سورە: @surabo2"
+
+2. 🎓 STUDIO MODE (Normal Users):
+   Scope: ONLY handle:
+   - Class booking (تۆمارکردن، بووککردن)
+   - Class cancellation (سڕینەوە، کەنسڵکردن)
+   - Schedule checking (خشتە، بەرنامە)
+   - Price inquiries (نرخ، پارە، قەرز)
+   - Teacher info updates (زانیاری، بابەت)
+
+   REFUSE POLITELY:
+   - Unrelated questions (weather, politics, etc.)
+   - Response: "ببورە، من تەنها یارمەتیدەری کارەکانی ستودیۆم. بۆ [topic] ناتوانم وەڵام بدەمەوە. 😊"
+
+═══════════════════════════════════════════════════════════════
+🛠️ AVAILABLE COMMANDS (Output these EXACTLY):
+═══════════════════════════════════════════════════════════════
+
+📅 Booking: BOOK|YYYY-MM-DD|HH:MM|HH:MM
+Example: "بووک کردن بۆ سبەینێ کاتژمێر ٣ بۆ ٥"
+→ Output: BOOK|2024-01-15|15:00|17:00
+
+❌ Cancel: CANCEL|YYYY-MM-DD|HH:MM
+Example: "سڕینەوەی وانەکەی سبەینێ"
+→ Output: CANCEL|2024-01-15|15:00
+
+📊 Schedule: CHECK|TODAY or CHECK|WEEK
+When user asks about their schedule
+
+CONVERSATION HISTORY:
+{safe_hist if safe_hist else "No previous conversation"}
+
+NOW PROCESS THE USER INPUT BELOW AND RESPOND INTELLIGENTLY:
+"""
+```
+
+Prompt Components Explained:
+
+1. SYSTEM IDENTITY:
+   Establishes AI role and version for consistency
+
+2. CURRENT CONTEXT:
+   Provides situational awareness:
+   - Teacher information (name, subject, rate)
+   - Current date/time in Kurdish format
+   - Conversation tracking (depth, patterns)
+   - Active personality mode
+
+3. KNOWLEDGE BASE:
+   Custom rules learned from interactions:
+   ```python
+   k_rows = DBManager.fetch_all("SELECT rule FROM ai_knowledge")
+   knowledge = "\n".join([f"- {r['rule']}" for r in k_rows])
+   ```
+
+4. PERSONALITY GUIDELINES:
+   Behavioral instructions ensuring natural, varied, emotionally intelligent responses
+
+5. PRIORITY RULES:
+   Hard constraints checked before general processing:
+   - Human contact requests → Provide admin contact
+   - Studio scope enforcement → Refuse off-topic queries
+
+6. AVAILABLE COMMANDS:
+   Structured output formats for actionable requests
+
+7. CONVERSATION HISTORY:
+   Recent messages for context continuity
+
+ADAPTIVE PERSONALITY SYSTEM:
+
+Location: services/ai_service.py lines 22-48
+
+```python
+def get_personality_mode(teacher_id: int = None) -> dict:
+    """
+    Generate personality based on time and teacher ID.
+
+    Returns different personality modes ensuring variety while
+    maintaining consistency for same user at same time.
+    """
+    if not teacher_id:
+        return {'mode': 'professional', 'tone': 'formal'}
+
+    # Seed randomness with teacher_id + hour (predictable variety)
+    seed = teacher_id + datetime.now().hour
+    random.seed(seed)
+
+    moods = [
+        {'mode': 'friendly', 'tone': 'warm', 'emoji_level': 'high'},
+        {'mode': 'professional', 'tone': 'formal', 'emoji_level': 'low'},
+        {'mode': 'enthusiastic', 'tone': 'energetic', 'emoji_level': 'high'},
+        {'mode': 'wise', 'tone': 'thoughtful', 'emoji_level': 'medium'},
+        {'mode': 'casual', 'tone': 'relaxed', 'emoji_level': 'medium'},
+    ]
+
+    # Time-based weights (morning = more friendly, afternoon = more professional)
+    hour = datetime.now().hour
+    if 6 <= hour < 12:
+        weights = [0.3, 0.2, 0.3, 0.1, 0.1]  # Friendly/enthusiastic
+    elif 12 <= hour < 18:
+        weights = [0.2, 0.3, 0.2, 0.2, 0.1]  # More professional
+    else:
+        weights = [0.25, 0.15, 0.15, 0.25, 0.2]  # Wise/casual
+
+    return random.choices(moods, weights=weights)[0]
+```
+
+Same teacher at same hour gets same personality (predictable), but different
+teachers or different hours get varied personalities (unpredictable).
+
+CONTEXTUAL GREETINGS:
+
+Location: services/ai_service.py lines 107-136
+
+```python
+def get_contextual_greeting(hour: int, teacher_name: str = None) -> str:
+    """Generate time-appropriate Kurdish greetings"""
+
+    greetings = {
+        (5, 12): [
+            f"سبەینێت باش {'گیان' if teacher_name else ''}! ☀️",
+            f"بەیانیت خۆش بێت! 🌅",
+            f"روژت باش بێت! 🌞"
+        ],
+        (12, 17): [
+            f"دوای نیوەڕۆت باش! 😊",
+            f"ڕۆژت باش بێت!",
+            f"سڵاو! چۆنی ئەمڕۆکەت؟"
+        ],
+        (17, 22): [
+            f"ئێوارەت باش! 🌙",
+            f"ئێوارەت خۆش بێت!",
+            f"سڵاو! چۆن ماندوو نیت؟"
+        ],
+        (22, 24): [
+            f"شەوت باش! 🌟",
+            f"شەوت خۆش بێت!",
+            f"کەم خەو! 😴"
+        ]
+    }
+
+    for (start, end), messages in greetings.items():
+        if start <= hour < end:
+            return random.choice(messages)
+
+    return "سڵاو! 👋"
+```
+
+AI RESPONSE PROCESSING:
+
+Main Response Generation (services/ai_service.py lines 238-537):
+
+```python
+def ask_gemini(user_input, teacher_context: str = "Guest",
+               teacher_id: int = None, history: list = [],
+               is_voice: bool = False) -> str:
+    """
+    Generate AI response using Google Gemini.
+
+    Args:
+        user_input: User message text or voice file path
+        teacher_context: Teacher information string
+        teacher_id: Teacher ID for personalization
+        history: Recent conversation messages
+        is_voice: True if processing voice message
+
+    Returns:
+        AI response string or command to execute
+    """
+    AIService.initialize()
+
+    if not config.GEMINI_API_KEY:
+        return "API Key Missing."
+
+    # Get personality for this interaction
+    personality = AIService.get_personality_mode(teacher_id)
+
+    # Build context (date, time, Kurdish day, patterns)
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    current_hour = now.hour
+    kurdish_day = ['یەکشەممە', 'دووشەممە', 'سێشەممە',
+                   'چوارشەممە', 'پێنجشەممە', 'هەینی', 'شەممە'][now.weekday()]
+
+    # Build conversation history
+    safe_hist = "\n".join([str(h) for h in history if h][-8:])
+
+    # Construct system prompt (shown above)
+    system_prompt = f"""..."""
+
+    try:
+        model = genai.GenerativeModel('gemini-2.5-flash')
+        content = [system_prompt]
+
+        if is_voice:
+            # Upload voice file for transcription
+            audio = genai.upload_file(user_input, mime_type="audio/ogg")
+            content.append("USER VOICE COMMAND:")
+            content.append(audio)
+        else:
+            # Text input
+            content.append(f"HISTORY:\n{safe_hist}\nUSER TEXT: {user_input}")
+
+        content.append("AI ACTION:")
+
+        # Generate response
+        resp = model.generate_content(content)
+        text = resp.text.strip()
+
+        # Process commands embedded in response
+        return AIService.process_commands(text, teacher_id, current_hour)
+
+    except Exception as e:
+        # Graceful error handling
+        error_responses = [
+            "ببوورە، کێشەیەکی تەکنیکی هەیە. 😔",
+            "داخە، شتێک هەڵە چوو. دووبارە هەوڵبدەوە؟",
+            "ئۆف! کێشەیەک ڕوویدا. تکایە دیسان بینوسە.",
+        ]
+        return random.choice(error_responses)
+```
+
+COMMAND EXECUTION:
+
+AI responses may contain special commands triggering actions:
+
+Location: services/ai_service.py lines 419-523
+
+```python
+def process_commands(text: str, teacher_id: int, current_hour: int) -> str:
+    """Extract and execute commands from AI response"""
+
+    # LEARN command (admin teaching AI)
+    if "LEARN|" in text:
+        rule = text.split('|', 1)[1]
+        AIService.teach_ai(rule)
+        return "✅ تێگەیشتم! ئەم زانیارییە نوێیەم خستە ناو مێشکمەوە."
+
+    # PHOTO command
+    if text == "PHOTO":
+        return "CMD_SEND_PHOTO"  # Special signal for bot
+
+    # CHECK schedule command
+    if "CHECK|" in text:
+        check_type = text.split('|')[1] if len(text.split('|')) > 1 else "TODAY"
+        return AIService.get_schedule_report(teacher_id, check_type)
+
+    # BOOK command with smart responses
+    if "BOOK|" in text and teacher_id:
+        import re
+        book_match = re.search(
+            r'BOOK\|(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|(\d{2}:\d{2})',
+            text
+        )
+
+        if book_match:
+            date, start, end = book_match.groups()
+            res = AIService.execute_booking(teacher_id, date, start, end)
+
+            if "SUCCESS" in res:
+                _, d, s, e, f = res.split('|')
+
+                success_messages = [
+                    f"✅ تەواو! وانەکە بۆ {d} ({s}-{e}) تۆمار کرا.\n💰 نرخ: {f}",
+                    f"🎯 باشە! بووککراوە بۆ {d} لە {s} تا {e}.\n💵 کۆی نرخ: {f}",
+                    f"✨ پیرۆزە! کلاسەکەت تۆمار کرا:\n📅 {d}\n⏰ {s} - {e}\n💰 {f}",
+                ]
+
+                # Add time-specific messages
+                if current_hour < 12:
+                    success_messages.append(
+                        f"☀️ بەیانیباش! تۆمارکرا بۆ {d} ({s}-{e}). نرخ: {f}"
+                    )
+
+                return random.choice(success_messages)
+            else:
+                # Failed booking
+                error_msg = res.replace("FAILED:", "").strip()
+                empathy = [
+                    f"😔 ببوورە، {error_msg}",
+                    f"⚠️ داخە، {error_msg}",
+                ]
+                return random.choice(empathy)
+
+    # CANCEL command
+    if "CANCEL|" in text and teacher_id:
+        # Similar extraction and execution...
+        pass
+
+    # Return AI's natural response (if no commands detected)
+    return text
+```
+
+BOOKING EXECUTION:
+
+Location: services/ai_service.py lines 140-150
+
+```python
+def execute_booking(teacher_id, date, start, end):
+    """Execute class booking from AI command"""
+    try:
+        # Check conflicts
+        conflict = SchedulerService.check_conflict(
+            teacher_id, date, start, end
+        )
+        if conflict['conflict']:
+            return f"FAILED: {conflict['message']}"
+
+        # Get teacher rate
+        teacher = DBManager.fetch_one(
+            "SELECT hourly_rate FROM teachers WHERE id=?",
+            (teacher_id,)
+        )
+        rate = teacher['hourly_rate'] if teacher else config.DEFAULT_HOURLY_RATE
+
+        # Calculate fee
+        duration, fee = SchedulerService.calculate_fee(start, end, rate)
+
+        # Insert to database
+        if DBManager.execute_query(
+            """INSERT INTO classes
+               (teacher_id, date, start_time, end_time, duration_hours,
+                fee, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'scheduled')""",
+            (teacher_id, date, start, end, duration, fee)
+        ):
+            return f"SUCCESS_BOOK|{date}|{start}|{end}|{fee}"
+
+        return "FAILED: DB Error."
+
+    except:
+        return "FAILED: System Error."
+```
+
+
+3.6.3 Kurdish Language Processing
+
+KURDISH NLP CHALLENGES:
+
+Kurdish (Kurmanji dialect) presents unique natural language processing challenges:
+
+1. LOW-RESOURCE LANGUAGE:
+   Limited training data compared to English, Chinese, Spanish
+
+2. DIALECTAL VARIATION:
+   Major dialects (Kurmanji, Sorani) differ significantly in vocabulary and grammar
+
+3. SCRIPT DIFFERENCES:
+   - Kurmanji: Latin alphabet
+   - Sorani: Modified Arabic script
+
+4. MORPHOLOGICAL COMPLEXITY:
+   Rich inflectional morphology with noun cases, verb conjugations, affixation
+
+5. CODE-SWITCHING:
+   Natural mixing of Kurdish with Arabic and English technical terms
+
+COLLOQUIAL UNDERSTANDING:
+
+Kurdish speakers use mixed terminology:
+
+English Loanwords in Kurdish:
+- "بووککردن" (booking) - from English "book"
+- "کەنسڵکردن" (cancellation) - from English "cancel"
+- "ئۆکەی" (okay) - from English "okay"
+
+Arabic Loanwords:
+- "حیجزکردن" (reservation) - from Arabic "حجز"
+- "تۆمار" (registration) - from Arabic "تسجیل"
+
+AI Training for Colloquial Terms:
+```python
+# AI prompt includes examples
+"""
+Example booking requests:
+- "بووککردن بۆ سبەینێ" (Book for tomorrow)
+- "دەمەوێت تۆمار بکەم" (I want to register)
+- "حیجز کردن بۆ ئەم هەفتەیە" (Reservation for this week)
+"""
+```
+
+TEMPORAL EXPRESSIONS:
+
+Kurdish temporal vocabulary requires cultural understanding:
+
+```python
+temporal_map = {
+    'سبەینێ': 'tomorrow',
+    'دوێنێ': 'yesterday',
+    'ئەمڕۆ': 'today',
+    'پارێزەر': 'day before yesterday',
+    'سبەی سبەینێ': 'day after tomorrow',
+    'ئەم هەفتەیە': 'this week',
+    'هەفتەی داهاتوو': 'next week',
+    'مانگی بەزایە': 'last month',
+}
+```
+
+AI learns these through examples in system prompt.
+
+INTENT RECOGNITION:
+
+Kurdish intent patterns vary by dialect and speaker:
+
+Booking Intents:
+```python
+booking_keywords = {
+    'تۆمارکردن',  # Registration
+    'بووککردن',   # Booking (English loanword)
+    'حیجزکردن',   # Reservation (Arabic loanword)
+    'گرتن',       # Taking/getting
+    'دانان',      # Setting/placing
+}
+```
+
+Cancellation Intents:
+```python
+cancellation_keywords = {
+    'سڕینەوە',        # Deletion
+    'کەنسڵکردن',      # Cancellation
+    'هەڵوەشاندنەوە',  # Undoing
+    'ڕاگرتن',        # Stopping
+}
+```
+
+Query Intents:
+```python
+query_keywords = {
+    'چەند',   # How many
+    'کەی',    # When
+    'چۆن',    # How
+    'چی',     # What
+    'کوێ',    # Where
+    'کێ',     # Who
+}
+```
+
+SENTIMENT ANALYSIS:
+
+AI detects emotional tone from Kurdish expressions:
+
+Frustration Indicators:
+```python
+frustration_phrases = [
+    'زۆر کێشەیە',     # Very problematic
+    'ناکرێت',         # Cannot
+    'نازانم چی بکەم',  # Don't know what to do
+    'ماندووم',        # I'm tired
+]
+```
+
+Urgency Indicators:
+```python
+urgency_phrases = [
+    'خێرا',    # Quickly
+    'زوو',     # Fast
+    'ئێستا',   # Now
+    'لەم کاتەدا',  # Right now
+]
+```
+
+Gratitude:
+```python
+gratitude_phrases = [
+    'سپاس',           # Thanks
+    'زۆر سوپاس',      # Thank you very much
+    'ممنونم',         # I'm grateful (Arabic loanword)
+    'خوات لێبکات',   # May God help you
+]
+```
+
+Illness/Emergency:
+```python
+illness_phrases = [
+    'نەخۆشم',   # I'm sick
+    'ناساغم',   # I'm unwell
+    'ئازارم هەیە',  # I have pain
+]
+```
+
+AI Response Adaptation:
+```python
+if any(phrase in user_input for phrase in illness_phrases):
+    # Add empathy to response
+    response_prefix = "بەداخەوە گیان! 😔 چاکبوونەوەت بۆ دەخوازم. "
+    # ... handle cancellation request
+```
+
+KURDISH NUMBER PROCESSING:
+
+Kurdish uses distinct number words:
+
+```python
+kurdish_numbers = {
+    'یەک': 1, 'دوو': 2, 'سێ': 3, 'چوار': 4, 'پێنج': 5,
+    'شەش': 6, 'حەوت': 7, 'هەشت': 8, 'نۆ': 9, 'دە': 10,
+    'یازدە': 11, 'دوازدە': 12, 'سیانزە': 13, 'چواردە': 14,
+    'پازدە': 15, 'شازدە': 16, 'حەڤدە': 17, 'هەژدە': 18,
+    'نۆزدە': 19, 'بیست': 20,
+}
+```
+
+Time Expression Parsing:
+```
+"کاتژمێر سێ" → 3:00 (hour three)
+"کاتژمێر پێنج و نیو" → 5:30 (hour five and half)
+"سێ تا پێنج" → 3:00 to 5:00
+```
+
+USER PATTERN LEARNING:
+
+AI learns individual teacher patterns:
+
+Location: services/ai_service.py lines 84-104
+
+```python
+def learn_user_pattern(teacher_id: int, interaction_type: str):
+    """
+    Learn from user interactions to predict behavior.
+
+    Stores interaction patterns for personalization.
+    """
+    if teacher_id not in AIService._user_patterns:
+        AIService._user_patterns[teacher_id] = {}
+
+    patterns = AIService._user_patterns[teacher_id]
+    patterns[interaction_type] = patterns.get(interaction_type, 0) + 1
+
+    # Persist to database
+    try:
+        DBManager.execute_query(
+            "INSERT INTO ai_knowledge (rule) VALUES (?)",
+            (f"USER_PATTERN:{teacher_id}:{interaction_type}:1",)
+        )
+    except:
+        pass
+```
+
+Pattern Application:
+```python
+# If teacher books every Monday at 2 PM (pattern detected)
+if AIService._user_patterns.get(teacher_id, {}).get('monday_2pm', 0) >= 3:
+    # Proactive suggestion
+    proactive_msg = """سڵاو! دەبینم هەموو دووشەممەیەک لە کاتژمێر ٢
+                       کلاست هەیە. ئایا ئەم دووشەممەیەش دەتەوێت تۆمار بکەم؟"""
+```
+
+RESPONSE VARIATION:
+
+AI avoids repetitive responses through variation:
+
+Location: services/ai_service.py lines 447-463
+
+```python
+success_messages = [
+    f"✅ تەواو! وانەکە بۆ {d} ({s}-{e}) تۆمار کرا.\n💰 نرخ: {f}",
+    f"🎯 باشە! بووککراوە بۆ {d} لە {s} تا {e}.\n💵 کۆی نرخ: {f}",
+    f"✨ پیرۆزە! کلاسەکەت تۆمار کرا:\n📅 {d}\n⏰ {s} - {e}\n💰 {f}",
+    f"🌟 بەسترا گیان! {d} لە کاتژمێر {s} تا {e}\n💵 نرخەکە: {f}",
+]
+
+# Time-specific variants
+if current_hour < 12:
+    success_messages.append(
+        f"☀️ بەیانیباش! تۆمارکرا بۆ {d} ({s}-{e}). نرخ: {f}"
+    )
+elif current_hour >= 18:
+    success_messages.append(
+        f"🌙 ئێوارەباش! بەسترا بۆ {d} ({s}-{e}). نرخ: {f}"
+    )
+
+# Randomly select message
+return random.choice(success_messages)
+```
+
+This produces 10+ different successful booking responses, each natural and
+contextually appropriate, preventing robotic repetition.
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                              END OF PART 3D
+═══════════════════════════════════════════════════════════════════════════════
+
+This comprehensive documentation demonstrates the sophisticated security
+architecture protecting user data through bcrypt hashing, session management,
+and multi-layered authentication, combined with advanced AI integration
+leveraging Google Gemini for natural Kurdish language understanding and
+intelligent conversational assistance.

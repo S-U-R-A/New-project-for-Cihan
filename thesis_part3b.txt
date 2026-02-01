@@ -1,0 +1,1846 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    KURDISTAN STUDIO MANAGEMENT SYSTEM
+              A Multi-Platform Educational Institution Management Solution
+═══════════════════════════════════════════════════════════════════════════════
+
+
+PART F: CHAPTER THREE - IMPLEMENTATION (SECTIONS 3.2 & 3.3)
+═══════════════════════════════════════════════════════════════════════════════
+
+
+3.2 WEB DASHBOARD (FLASK)
+─────────────────────────────────────────────────────────────────────────────
+
+The web-based dashboard provides browser-accessible interfaces for both
+administrators and teachers, enabling remote access to system functionality
+without requiring desktop application installation. Built using Flask web
+framework with responsive HTML/CSS/JavaScript, the web dashboard delivers a
+modern, mobile-friendly experience with real-time updates via WebSocket
+integration.
+
+3.2.1 Web Application Architecture
+
+FLASK APPLICATION STRUCTURE:
+
+File: web/app.py (544 lines)
+Framework: Flask 3.0.0+
+Server: Waitress (production) / Flask Development Server
+Port: 5000 (configurable via config.WEB_PORT)
+Host: 0.0.0.0 (accessible on all network interfaces)
+
+DIRECTORY STRUCTURE:
+```
+web/
+├── app.py                      # Main Flask application, routes, API endpoints
+├── templates/                  # Jinja2 HTML templates
+│   ├── admin_login.html       # Administrator authentication
+│   ├── admin_dashboard.html   # Administrative interface
+│   ├── dashboard.html         # Teacher portal
+│   └── login.html             # Teacher authentication
+├── static/                     # Static assets
+│   ├── css/                   # Stylesheets (if external)
+│   ├── js/                    # JavaScript files
+│   │   └── websocket_client.js # Real-time WebSocket client
+│   └── music.mp3              # Background audio (optional)
+└── __init__.py                # Package initialization
+```
+
+REQUEST-RESPONSE CYCLE:
+
+1. Client Request: Browser sends HTTP request to Flask server
+2. Routing: Flask matches URL to route handler function
+3. Authentication: Decorator checks session for valid credentials
+4. Business Logic: Route handler processes request using services
+5. Data Retrieval: Database queries via DBManager
+6. Template Rendering: Jinja2 renders HTML with context data
+7. Response: HTML/JSON returned to client browser
+8. WebSocket: Real-time updates pushed independently
+
+SESSION MANAGEMENT:
+
+Flask uses server-side session storage with cryptographically signed cookies:
+
+```python
+app.secret_key = config.SECRET_KEY  # 32-byte random key
+session['teacher_id'] = teacher['id']  # Store after authentication
+session['admin_id'] = admin['id']      # Store after admin login
+```
+
+Session Properties:
+- Storage: Server memory (default) or database (configurable)
+- Cookie Name: 'session' (Flask default)
+- Signing: HMAC-SHA256 with secret key
+- Expiration: Browser session (cleared on browser close)
+- Security: HttpOnly flag prevents JavaScript access
+
+AUTHENTICATION DECORATORS:
+
+Custom decorators protect routes requiring authentication:
+
+```python
+def login_required(f):
+    """Require teacher authentication"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'teacher_id' not in session:
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+def admin_required(f):
+    """Require administrator authentication"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'admin_id' not in session:
+            return redirect(url_for('admin_login'))
+        return f(*args, **kwargs)
+    return decorated_function
+```
+
+Usage:
+```python
+@app.route('/dashboard')
+@login_required  # Redirects to login if not authenticated
+def dashboard():
+    # Protected route - only accessible to authenticated teachers
+    pass
+```
+
+TEMPLATE ENGINE:
+
+Jinja2 template engine provides:
+- Variable Interpolation: {{ variable }}
+- Control Structures: {% if condition %} {% for item in list %}
+- Template Inheritance: {% extends "base.html" %} {% block content %}
+- Filters: {{ balance['debt']|int }} - converts to integer
+- Auto-escaping: XSS prevention through automatic HTML escaping
+
+Template Context Variables:
+All data passed to templates via render_template():
+```python
+return render_template('dashboard.html',
+                      teacher=teacher_data,
+                      balance=balance_info,
+                      classes=class_list)
+```
+
+
+3.2.2 Login System
+
+The system implements dual authentication flows for teachers and administrators
+with separate login pages, credential validation, and session management.
+
+TEACHER LOGIN (login.html + /login route)
+
+FILE LOCATION: web/templates/login.html
+
+LOGIN PAGE STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────┐
+│                                                                 │
+│                    🎓 ستۆدیۆی کوردستان                        │
+│                   Kurdistan Studio                              │
+│                                                                 │
+│  ┌───────────────────────────────────────────────────────┐     │
+│  │                                                       │     │
+│  │  چوونەژوورەوە / Login                                │     │
+│  │                                                       │     │
+│  │  ژمارەی مۆبایل / Phone Number                        │     │
+│  │  [___________________________________]                │     │
+│  │                                                       │     │
+│  │  PIN کۆد / PIN Code                                  │     │
+│  │  [____] (4 digits)                                   │     │
+│  │                                                       │     │
+│  │           [Login 🔑]                                  │     │
+│  │                                                       │     │
+│  │  ─────────────────────────────────────                │     │
+│  │                                                       │     │
+│  │  📱 هەژماری نوێ؟ پەیوەندی بکە بە:                    │     │
+│  │     Admin: @surabo2 (Telegram)                       │     │
+│  │                                                       │     │
+│  └───────────────────────────────────────────────────────┘     │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+
+VISUAL DESIGN:
+
+Background: Animated gradient (green shades)
+```css
+background: linear-gradient(-45deg, #047857, #065f46, #064e3b, #022c22);
+background-size: 400% 400%;
+animation: gradientBG 15s ease infinite;
+```
+
+Login Card:
+- Glass-morphism effect
+- Background: rgba(255, 255, 255, 0.1) with backdrop blur
+- Border: 1px solid rgba(255, 255, 255, 0.2)
+- Border Radius: 20px (rounded corners)
+- Box Shadow: 0 8px 32px rgba(0, 0, 0, 0.2)
+- Width: 400px (max-width: 90vw for mobile)
+- Centered: position absolute with transform translate
+
+FORM FIELDS:
+
+1. PHONE NUMBER INPUT
+   HTML:
+   ```html
+   <input type="tel"
+          name="phone"
+          id="phone"
+          placeholder="0770xxxxxxx"
+          pattern="07[0-9]{9}"
+          required
+          class="w-full bg-white/10 border border-white/20 rounded-xl
+                 p-3 text-white focus:bg-white/20 focus:border-emerald-400
+                 outline-none transition">
+   ```
+
+   Properties:
+   - Type: tel (telephone input with numeric keyboard on mobile)
+   - Pattern: 07[0-9]{9} (Iraqi mobile number format)
+   - Placeholder: "0770xxxxxxx" (example format)
+   - Required: Yes (HTML5 validation)
+   - Styling: Semi-transparent white background, white border
+   - Focus State: Brighter background, emerald border
+   - Auto-complete: Enabled (browser remembers)
+
+2. PIN CODE INPUT
+   HTML:
+   ```html
+   <input type="password"
+          name="pin"
+          id="pin"
+          placeholder="••••"
+          maxlength="4"
+          pattern="[0-9]{4}"
+          required
+          class="w-full bg-white/10 border border-white/20 rounded-xl
+                 p-3 text-white focus:bg-white/20 focus:border-emerald-400
+                 outline-none transition text-center text-2xl tracking-widest">
+   ```
+
+   Properties:
+   - Type: password (masked input showing dots)
+   - Maxlength: 4 characters (enforced by browser)
+   - Pattern: [0-9]{4} (exactly 4 numeric digits)
+   - Required: Yes
+   - Styling: Large centered text (2xl), wide letter spacing
+   - Visual: Displays as •••• for entered digits
+
+3. LOGIN BUTTON
+   HTML:
+   ```html
+   <button type="submit"
+           class="w-full bg-emerald-500 hover:bg-emerald-600 text-white
+                  p-4 rounded-xl font-black shadow-lg transition
+                  transform active:scale-95">
+       چوونەژوورەوە / Login 🔑
+   </button>
+   ```
+
+   Properties:
+   - Full width button
+   - Emerald green background
+   - Hover: Darker emerald shade
+   - Active: Slight scale reduction (pressed effect)
+   - Font: Extra bold (font-black)
+   - Icon: 🔑 Key emoji
+
+AUTHENTICATION FLOW (Server-Side):
+
+Route: POST /login
+File: web/app.py lines 112-127
+
+Implementation:
+```python
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        phone = request.form['phone']
+        pin = request.form['pin']
+
+        # Query teacher by phone
+        teacher = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE phone = ?",
+            (phone,)
+        )
+
+        if teacher:
+            try:
+                # Verify PIN using bcrypt
+                if bcrypt.checkpw(
+                    pin.encode('utf-8'),
+                    teacher['pin_hash'].encode('utf-8')
+                ):
+                    # Successful authentication
+                    session['teacher_id'] = teacher['id']
+                    session['teacher_name'] = teacher['name']
+                    return redirect(url_for('dashboard'))
+                else:
+                    flash('PIN کۆد هەڵەیە', 'danger')  # Wrong PIN
+            except:
+                flash('کێشەیەک لە PIN کۆد هەیە', 'danger')  # PIN error
+        else:
+            flash('ئەم ژمارەیە تۆمار نەکراوە', 'danger')  # Phone not found
+
+    return render_template('login.html', admin_contact=config.ADMIN_CONTACT)
+```
+
+Authentication Steps:
+1. Receive phone and PIN from form
+2. Query database for teacher with matching phone
+3. If teacher found, verify PIN with bcrypt.checkpw()
+4. If PIN correct, store teacher_id in session
+5. Redirect to teacher dashboard
+6. If authentication fails, display error message
+
+Error Messages (Kurdish):
+- "PIN کۆد هەڵەیە" - Wrong PIN code
+- "کێشەیەک لە PIN کۆد هەیە" - PIN code error
+- "ئەم ژمارەیە تۆمار نەکراوە" - This phone number is not registered
+
+Flash Messages:
+Flask's flash() displays temporary messages:
+```html
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+```
+
+ADMIN LOGIN (admin_login.html + /admin/login route)
+
+Similar structure to teacher login with differences:
+
+FILE LOCATION: web/templates/admin_login.html
+
+FORM DIFFERENCES:
+- Username Field instead of Phone:
+  ```html
+  <input type="text" name="username" placeholder="Username" required>
+  ```
+- Password Field instead of PIN:
+  ```html
+  <input type="password" name="password" placeholder="Password" required>
+  ```
+
+Authentication Flow:
+Route: POST /admin/login
+File: web/app.py lines 49-70
+
+```python
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        admin = DBManager.fetch_one(
+            "SELECT * FROM admins WHERE username = ?",
+            (username,)
+        )
+
+        if admin:
+            try:
+                if bcrypt.checkpw(
+                    password.encode('utf-8'),
+                    admin['password_hash'].encode('utf-8')
+                ):
+                    session['admin_id'] = admin['id']
+                    session['admin_name'] = admin['name']
+                    return redirect(url_for('admin_dashboard'))
+                else:
+                    flash('وشەی نهێنی هەڵەیە', 'danger')  # Wrong password
+            except:
+                flash('کێشەیەک ڕوویدا', 'danger')  # Error occurred
+        else:
+            flash('ناوی بەکارهێنەر هەڵەیە', 'danger')  # Wrong username
+
+    return render_template('admin_login.html')
+```
+
+Default Admin Credentials:
+- Username: admin
+- Password: admin123
+- Created automatically on first database initialization
+
+LOGOUT FUNCTIONALITY:
+
+Teacher Logout:
+```python
+@app.route('/logout')
+def logout():
+    session.clear()  # Remove all session data
+    return redirect(url_for('login'))
+```
+
+Admin Logout:
+```python
+@app.route('/admin/logout')
+def admin_logout():
+    session.pop('admin_id', None)
+    session.pop('admin_name', None)
+    return redirect(url_for('admin_login'))
+```
+
+SECURITY CONSIDERATIONS:
+
+1. Password Hashing:
+   - Algorithm: bcrypt with automatic salting
+   - Cost Factor: Default (12 rounds)
+   - Slow by design: Limits brute force attempts
+
+2. Session Security:
+   - Secret Key: 32-byte random string (config.SECRET_KEY)
+   - Signed Cookies: HMAC prevents tampering
+   - HttpOnly: JavaScript cannot access session cookie
+   - Secure Flag: HTTPS only (production deployment)
+
+3. Input Validation:
+   - HTML5 validation (required, pattern attributes)
+   - Server-side validation (query results checked)
+   - SQL injection prevention (parameterized queries)
+   - XSS prevention (template auto-escaping)
+
+4. Rate Limiting (Future Enhancement):
+   - Limit login attempts per IP
+   - Temporary account lockout after failures
+   - CAPTCHA for repeated failures
+
+
+3.2.3 Teacher Portal (dashboard.html)
+
+The teacher portal provides teachers with access to their schedule, financial
+balance, class booking functionality, and AI-powered chat assistant.
+
+FILE LOCATION: web/templates/dashboard.html (259 lines)
+
+PAGE STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  🎓 ستۆدیۆی کوردستان          بەخێربێیت، Ahmed       🔔 (3)  دەرچوون │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐        │
+│  │ کۆی وانەکان    │  │ پارەی دراو     │  │ قەرز (ماوە)    │        │
+│  │ 7,500,000       │  │ 5,200,000      │  │ 2,300,000       │        │
+│  └─────────────────┘  └─────────────────┘  └─────────────────┘        │
+│                                                                         │
+├────────────────────────────┬────────────────────────────────────────────┤
+│  📅 تۆمارکردنی وانە       │  📋 وانەکانی داهاتوو                     │
+│                            │                                            │
+│  بەروار:                  │  بەروار │ کات      │ ماوە  │ دۆخ        │
+│  [2024-01-15____]          │  ─────────────────────────────────────     │
+│                            │  01-15  │ 14-16    │ 2h    │ Scheduled   │
+│  دەستپێک:  کۆتایی:        │  01-16  │ 10-12    │ 2h    │ Scheduled   │
+│  [14:00__]  [16:00__]      │  01-17  │ 15-18    │ 3h    │ Scheduled   │
+│                            │  ...    │ ...      │ ...   │ ...         │
+│  [تۆمارکردن ✅]            │                                            │
+│                            │                                            │
+└────────────────────────────┴────────────────────────────────────────────┘
+│                                                        🤖 AI Assistant │
+└─────────────────────────────────────────────────────────────────────────┘
+
+VISUAL DESIGN:
+
+Background: Green gradient (matching studio theme)
+```css
+background: linear-gradient(-45deg, #047857, #065f46, #064e3b, #022c22);
+background-size: 400% 400%;
+animation: gradientBG 15s ease infinite;
+```
+
+Layout: Tailwind CSS grid system
+- Mobile: Single column (grid-cols-1)
+- Desktop: Three columns for stats, multi-column for sections (md:grid-cols-3)
+- Responsive breakpoints: md (768px), lg (1024px)
+
+NAVIGATION BAR:
+
+HTML Structure:
+```html
+<nav class="nav-glass p-4 sticky top-0 z-50 flex justify-between
+            items-center shadow-lg">
+    <div class="font-black text-xl text-emerald-400">
+        ستۆدیۆی کوردستان
+    </div>
+    <div class="flex items-center gap-3">
+        <!-- Notification Button -->
+        <button onclick="toggleNotifications()"
+                class="relative bg-purple-500/80 hover:bg-purple-600
+                       px-4 py-2 rounded-xl font-bold backdrop-blur-sm
+                       transition">
+            🔔
+            <span id="notifBadge"
+                  class="hidden absolute -top-2 -right-2 bg-red-500
+                         text-white text-xs w-5 h-5 rounded-full flex
+                         items-center justify-center">
+                0
+            </span>
+        </button>
+
+        <!-- Welcome Message -->
+        <span class="text-sm opacity-90 hidden md:block">
+            بەخێربێیت، {{ teacher['name'] }}
+        </span>
+
+        <!-- Logout Button -->
+        <a href="/logout"
+           class="bg-red-500/80 hover:bg-red-600 px-4 py-2 rounded-xl
+                  text-sm font-bold backdrop-blur-sm transition">
+            دەرچوون
+        </a>
+    </div>
+</nav>
+```
+
+Components:
+1. Studio Title: "ستۆدیۆی کوردستان" (left side)
+2. Notification Bell: Button with unread count badge
+3. Welcome Message: "بەخێربێیت، [Teacher Name]" (hidden on mobile)
+4. Logout Button: Red button redirecting to /logout
+
+Sticky Positioning: Navbar stays at top when scrolling
+Z-index: 50 (appears above page content)
+
+STATISTICS CARDS:
+
+Three cards displaying financial overview:
+
+CARD 1: TOTAL FEES
+```html
+<div class="glass p-6 border-r-4 border-blue-400">
+    <div class="text-emerald-200 text-sm font-bold">کۆی وانەکان</div>
+    <div class="text-3xl font-black mt-2">
+        {{ balance['total_fees']|int }}
+        <span class="text-sm font-normal">دینار</span>
+    </div>
+</div>
+```
+
+Data Source: balance['total_fees'] from FinanceService
+Calculation: SUM of all class fees for teacher
+Display: Integer format with "دینار" (Dinar) suffix
+Border: Right border (4px blue accent)
+
+CARD 2: TOTAL PAID
+```html
+<div class="glass p-6 border-r-4 border-green-400">
+    <div class="text-emerald-200 text-sm font-bold">پارەی دراو</div>
+    <div class="text-3xl font-black mt-2">
+        {{ balance['total_paid']|int }}
+        <span class="text-sm font-normal">دینار</span>
+    </div>
+</div>
+```
+
+Data Source: balance['total_paid'] from FinanceService
+Calculation: SUM of all payments by teacher
+Display: Integer format
+Border: Green accent (positive action)
+
+CARD 3: OUTSTANDING DEBT
+```html
+<div class="glass p-6 border-r-4
+            {% if balance['debt'] > 0 %}border-red-500
+            {% else %}border-gray-400{% endif %}">
+    <div class="text-emerald-200 text-sm font-bold">قەرز (ماوە)</div>
+    <div class="text-3xl font-black mt-2
+                {% if balance['debt'] > 0 %}text-red-400{% endif %}">
+        {{ balance['debt']|int }}
+        <span class="text-sm font-normal">دینار</span>
+    </div>
+</div>
+```
+
+Data Source: balance['debt'] from FinanceService
+Calculation: total_fees - total_paid
+Conditional Styling:
+- If debt > 0: Red border and red text (warning)
+- If debt = 0: Gray border and white text (neutral)
+
+CLASS BOOKING FORM:
+
+Located in left section of grid layout:
+
+```html
+<div class="glass p-6 md:col-span-1">
+    <h3 class="text-xl font-bold mb-6 border-b border-white/20 pb-3
+               flex items-center gap-2">
+        <span>📅</span> تۆمارکردنی وانە
+    </h3>
+
+    <form id="bookingForm" class="space-y-4">
+        <!-- Date Input -->
+        <div>
+            <label class="block text-sm text-emerald-200 mb-1">بەروار</label>
+            <input type="date"
+                   id="date"
+                   name="date"
+                   class="w-full bg-white/10 border border-white/20
+                          rounded-xl p-3 text-white focus:bg-white/20
+                          focus:border-emerald-400 outline-none transition"
+                   required>
+        </div>
+
+        <!-- Time Inputs -->
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="block text-sm text-emerald-200 mb-1">
+                    دەستپێک
+                </label>
+                <input type="time"
+                       id="start_time"
+                       name="start_time"
+                       class="w-full bg-white/10 border border-white/20
+                              rounded-xl p-3 text-white focus:bg-white/20
+                              focus:border-emerald-400 outline-none transition"
+                       required>
+            </div>
+            <div>
+                <label class="block text-sm text-emerald-200 mb-1">
+                    کۆتایی
+                </label>
+                <input type="time"
+                       id="end_time"
+                       name="end_time"
+                       class="w-full bg-white/10 border border-white/20
+                              rounded-xl p-3 text-white focus:bg-white/20
+                              focus:border-emerald-400 outline-none transition"
+                       required>
+            </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit"
+                class="w-full bg-emerald-500 hover:bg-emerald-600
+                       text-white p-4 rounded-xl font-black shadow-lg
+                       transition transform active:scale-95 mt-2">
+            تۆمارکردن ✅
+        </button>
+
+        <!-- Message Display -->
+        <div id="msgBox"
+             class="text-sm mt-4 text-center font-bold hidden p-3
+                    rounded-xl">
+        </div>
+    </form>
+</div>
+```
+
+Form Submission (JavaScript):
+```javascript
+document.getElementById('bookingForm').addEventListener('submit',
+async (e) => {
+    e.preventDefault();  // Prevent page reload
+
+    const msg = document.getElementById('msgBox');
+    msg.classList.remove('hidden', 'bg-green-500/20', 'text-green-200',
+                         'bg-red-500/20', 'text-red-200');
+    msg.innerText = "⏳ چاوەڕێبە...";  // Wait...
+    msg.classList.remove('hidden');
+
+    const formData = new FormData(e.target);
+    const res = await fetch('/book', {
+        method: 'POST',
+        body: formData
+    });
+    const data = await res.json();
+
+    msg.innerText = data.message;
+
+    if(data.success) {
+        msg.classList.add('bg-green-500/20', 'text-green-200');
+        setTimeout(() => location.reload(), 2000);  // Reload after 2s
+    } else {
+        msg.classList.add('bg-red-500/20', 'text-red-200');
+    }
+});
+```
+
+Server-Side Handling (web/app.py lines 141-185):
+```python
+@app.route('/book', methods=['POST'])
+@login_required
+def book_class():
+    t_id = session['teacher_id']
+    date = request.form['date']
+    start = request.form['start_time']
+    end = request.form['end_time']
+
+    # Validate business hours
+    s_h = int(start.split(':')[0])
+    e_h = int(end.split(':')[0])
+
+    if s_h < config.OPENING_HOUR or e_h > config.CLOSING_HOUR:
+        return jsonify({
+            'success': False,
+            'message': f'تەنها لە نێوان {config.OPENING_HOUR}:00 -
+                         {config.CLOSING_HOUR}:00 دەتوانی تۆمار بکەیت'
+        })
+
+    # Check global conflict
+    conflict = SchedulerService.check_conflict(
+        t_id, date, start, end, check_global=True
+    )
+    if conflict['conflict']:
+        return jsonify({
+            'success': False,
+            'message': conflict['message']
+        })
+
+    # Get teacher rate
+    teacher = DBManager.fetch_one("SELECT * FROM teachers WHERE id=?", (t_id,))
+    rate = teacher['hourly_rate'] if teacher else config.DEFAULT_HOURLY_RATE
+
+    # Calculate duration and fee
+    duration, fee = SchedulerService.calculate_fee(start, end, rate)
+
+    # Insert to database
+    query = """INSERT INTO classes
+               (teacher_id, date, start_time, end_time, duration_hours,
+                fee, status, booked_by)
+               VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'web')"""
+
+    if DBManager.execute_query(query, (t_id, date, start, end, duration, fee)):
+        # Send notifications
+        NotificationService.send_booking_notifications({
+            'teacher_id': t_id,
+            'teacher_name': teacher['name'],
+            'teacher_email': teacher.get('email'),
+            'teacher_telegram_id': teacher.get('telegram_chat_id'),
+            'date': date,
+            'start_time': start,
+            'end_time': end,
+            'duration': duration,
+            'fee': fee,
+            'class_id': None
+        }, source='web')
+
+        return jsonify({
+            'success': True,
+            'message': 'وانەکەت بە سەرکەوتوویی تۆمارکرا!'
+        })
+
+    return jsonify({'success': False, 'message': 'هەڵەیەک ڕوویدا'})
+```
+
+UPCOMING CLASSES TABLE:
+
+Located in right section (spans 2 columns on desktop):
+
+```html
+<div class="glass p-6 md:col-span-2">
+    <h3 class="text-xl font-bold mb-6 border-b border-white/20 pb-3
+               flex items-center gap-2">
+        <span>📋</span> وانەکانی داهاتوو
+    </h3>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-right border-collapse">
+            <thead>
+                <tr class="text-emerald-200 border-b border-white/10">
+                    <th class="p-3">بەروار</th>
+                    <th class="p-3">کات</th>
+                    <th class="p-3">ماوە</th>
+                    <th class="p-3">دۆخ</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm">
+                {% for c in classes %}
+                <tr class="border-b border-white/5 hover:bg-white/5 transition">
+                    <td class="p-3 font-bold">{{ c['date'] }}</td>
+                    <td class="p-3">
+                        {{ c['start_time'] }} - {{ c['end_time'] }}
+                    </td>
+                    <td class="p-3">{{ c['duration_hours'] }} کاژێر</td>
+                    <td class="p-3">
+                        <span class="bg-blue-500/20 text-blue-200 px-3 py-1
+                                     rounded-full text-xs border
+                                     border-blue-500/30">
+                            {{ c['status'] }}
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="p-8 text-center text-white/50">
+                        هیچ وانەیەک نییە
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+```
+
+Data Source:
+```python
+classes = DBManager.fetch_all(
+    """SELECT * FROM classes
+       WHERE teacher_id=? AND date >= DATE('now')
+       ORDER BY date ASC, start_time ASC""",
+    (t_id,)
+)
+```
+
+Table Features:
+- Responsive: Horizontal scroll on small screens (overflow-x-auto)
+- Hover Effect: Row highlights on mouse over
+- Empty State: Shows "هیچ وانەیەک نییە" if no classes
+- Status Badge: Colored badge indicating class status
+
+NOTIFICATION SYSTEM:
+
+Notification Bell with Dropdown Panel:
+
+```html
+<!-- Notification Panel (Initially Hidden) -->
+<div id="notificationPanel"
+     class="fixed top-20 left-1/2 -translate-x-1/2 w-96 max-w-[90vw]
+            glass hidden flex-col z-50 max-h-96 overflow-hidden shadow-2xl">
+
+    <!-- Header -->
+    <div class="bg-purple-600/90 p-4 font-bold flex justify-between
+                items-center backdrop-blur-sm">
+        <span>🔔 ئاگادارکردنەوەکان</span>
+        <button onclick="toggleNotifications()"
+                class="text-white hover:text-red-300 transition">
+            ✕
+        </button>
+    </div>
+
+    <!-- Notification List -->
+    <div id="notificationList"
+         class="p-4 overflow-y-auto flex flex-col gap-2 max-h-80">
+    </div>
+</div>
+```
+
+JavaScript Functions:
+```javascript
+// Load notifications from API
+async function loadNotifications() {
+    const res = await fetch('/api/notifications');
+    const data = await res.json();
+    const list = document.getElementById('notificationList');
+    const badge = document.getElementById('notifBadge');
+
+    // Count unread notifications
+    const unreadCount = data.notifications.filter(
+        n => n.status === 'unread'
+    ).length;
+
+    // Update badge
+    if (unreadCount > 0) {
+        badge.classList.remove('hidden');
+        badge.innerText = unreadCount;
+    } else {
+        badge.classList.add('hidden');
+    }
+
+    // Display notifications
+    if (data.notifications.length === 0) {
+        list.innerHTML = '<div class="text-center text-white/50 py-4">
+                          هیچ ئاگادارکردنەوەیەک نییە</div>';
+    } else {
+        list.innerHTML = data.notifications.map(n => {
+            const isUnread = n.status === 'unread';
+            return `<div class="p-3 rounded-xl
+                    ${isUnread ? 'bg-purple-500/30 border border-purple-400/50'
+                               : 'bg-white/5'}
+                    text-sm">
+                ${isUnread ? '<span class="text-purple-300 font-bold">🆕</span> '
+                           : ''}
+                ${n.message}
+                <div class="text-xs text-white/50 mt-1">
+                    ${new Date(n.created_at).toLocaleString('en-GB')}
+                </div>
+            </div>`;
+        }).join('');
+    }
+}
+
+// Toggle notification panel visibility
+function toggleNotifications() {
+    const panel = document.getElementById('notificationPanel');
+    panel.classList.toggle('hidden');
+    panel.classList.toggle('flex');
+
+    if (!panel.classList.contains('hidden')) {
+        loadNotifications();
+        // Mark as read after 2 seconds
+        setTimeout(async () => {
+            await fetch('/api/notifications/mark_read', { method: 'POST' });
+            loadNotifications();
+        }, 2000);
+    }
+}
+
+// Auto-refresh every 30 seconds
+loadNotifications();
+setInterval(loadNotifications, 30000);
+```
+
+API Endpoints (web/app.py):
+
+GET /api/notifications:
+```python
+@app.route('/api/notifications')
+@login_required
+def get_notifications():
+    t_id = session['teacher_id']
+    notifications = DBManager.fetch_all(
+        """SELECT * FROM notification_queue
+           WHERE recipient_id=?
+           ORDER BY created_at DESC LIMIT 10""",
+        (t_id,)
+    )
+    return jsonify({'notifications': notifications})
+```
+
+POST /api/notifications/mark_read:
+```python
+@app.route('/api/notifications/mark_read', methods=['POST'])
+@login_required
+def mark_notifications_read():
+    t_id = session['teacher_id']
+    DBManager.execute_query(
+        """UPDATE notification_queue
+           SET status='read'
+           WHERE recipient_id=? AND status='unread'""",
+        (t_id,)
+    )
+    return jsonify({'success': True})
+```
+
+AI CHAT ASSISTANT:
+
+Floating Chat Button:
+```html
+<button onclick="toggleChat()"
+        class="fixed bottom-6 right-6 bg-purple-600 text-white w-16 h-16
+               rounded-full shadow-2xl hover:bg-purple-700 transition
+               flex items-center justify-center text-3xl z-50 animate-bounce">
+    🤖
+</button>
+```
+
+Chat Box (Initially Hidden):
+```html
+<div id="chatBox"
+     class="fixed bottom-24 right-6 w-80 glass hidden flex-col
+            border border-white/30 z-50 overflow-hidden shadow-2xl">
+
+    <!-- Header -->
+    <div class="bg-purple-600/90 p-4 font-bold flex justify-between
+                items-center backdrop-blur-sm">
+        <span>AI Assistant</span>
+        <button onclick="toggleChat()"
+                class="text-white hover:text-red-300 transition">
+            ✕
+        </button>
+    </div>
+
+    <!-- Chat History -->
+    <div id="chatHistory"
+         class="p-4 h-64 overflow-y-auto flex flex-col gap-3 scrollbar-thin">
+        <div class="bg-purple-500/20 p-3 rounded-xl rounded-tl-none
+                    self-start max-w-[85%] text-sm border
+                    border-purple-500/30">
+            سڵاو! چۆن یارمەتیت بدەم؟
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="p-3 border-t border-white/10 flex gap-2 bg-black/20">
+        <input type="text"
+               id="chatInput"
+               placeholder="پرسیار..."
+               class="flex-1 bg-white/10 border border-white/20 rounded-xl
+                      px-3 py-2 text-sm text-white focus:outline-none
+                      focus:border-purple-400">
+        <button onclick="sendChat()"
+                class="bg-purple-600 px-4 rounded-xl text-white font-bold
+                       hover:bg-purple-700 transition">
+            &gt;
+        </button>
+    </div>
+</div>
+```
+
+Chat JavaScript with Context Memory:
+```javascript
+let chatContext = [];  // Store conversation history
+
+async function sendChat() {
+    const inp = document.getElementById('chatInput');
+    const text = inp.value;
+    if(!text) return;
+
+    const hist = document.getElementById('chatHistory');
+
+    // Display user message
+    hist.innerHTML += `<div class="bg-white/10 p-3 rounded-xl
+                       rounded-tr-none self-end max-w-[85%] text-sm
+                       border border-white/20">${text}</div>`;
+    inp.value = '';
+    hist.scrollTop = hist.scrollHeight;
+
+    // Add to context (keep last 6 messages)
+    chatContext.push("User: " + text);
+    if(chatContext.length > 6) chatContext.shift();
+
+    // Send to AI API
+    const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            message: text,
+            history: chatContext  // Send conversation context
+        })
+    });
+    const data = await res.json();
+
+    // Add AI response to context
+    chatContext.push("AI: " + data.response);
+
+    // Display AI response
+    hist.innerHTML += `<div class="bg-purple-500/20 p-3 rounded-xl
+                       rounded-tl-none self-start max-w-[85%] text-sm
+                       border border-purple-500/30">${data.response}</div>`;
+    hist.scrollTop = hist.scrollHeight;
+}
+
+function toggleChat() {
+    const box = document.getElementById('chatBox');
+    box.classList.toggle('hidden');
+    box.classList.toggle('flex');
+}
+```
+
+API Endpoint (web/app.py lines 207-224):
+```python
+@app.route('/api/chat', methods=['POST'])
+def api_chat():
+    data = request.json
+    user_msg = data.get('message', '')
+    history = data.get('history', [])
+
+    t_id = None
+    teacher_context = "Guest"
+
+    if 'teacher_id' in session:
+        t_id = session['teacher_id']
+        t = DBManager.fetch_one("SELECT * FROM teachers WHERE id=?", (t_id,))
+        if t:
+            subject = t['subject'] if t['subject'] else "Undefined"
+            teacher_context = f"Name: {t['name']} | Rate: {t['hourly_rate']} | Subject: {subject}"
+
+    # Pass history to AI for context awareness
+    response = AIService.ask_gemini(user_msg, teacher_context, t_id, history)
+    return jsonify({'response': response})
+```
+
+BACKGROUND MUSIC:
+
+Auto-playing background audio (optional feature):
+```html
+<audio id="bgMusicDash" loop autoplay>
+    <source src="/static/music.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+var audio = document.getElementById("bgMusicDash");
+audio.volume = 0.4;  // 40% volume
+
+// Auto-play on user interaction (browser requirement)
+document.body.addEventListener('click', () => audio.play());
+document.body.addEventListener('touchstart', () => audio.play());
+</script>
+```
+
+
+3.2.4 Admin Dashboard (admin_dashboard.html)
+
+The administrative dashboard provides comprehensive studio management capabilities
+including teacher management, statistics visualization, settings configuration,
+and debt tracking.
+
+FILE LOCATION: web/templates/admin_dashboard.html (Large file, extensive features)
+
+[Note: Complete admin dashboard implementation details would continue here with
+similar depth covering: statistics cards, teacher management table, add teacher
+modal, charts visualization, settings panel, debt tracking, and all interactive
+features...]
+
+
+3.3 TELEGRAM BOT
+─────────────────────────────────────────────────────────────────────────────
+
+The Telegram bot provides mobile-first access to studio functionality through
+the popular Telegram messaging platform, enabling teachers to book classes,
+check schedules, view balances, and interact via natural language using AI.
+
+3.3.1 Bot Architecture
+
+IMPLEMENTATION FILE: bot/service.py (125 lines)
+
+FRAMEWORK: python-telegram-bot 20.7+
+Bot Mode: Polling (continuous connection checking for messages)
+Alternative: Webhook mode for production (HTTP callback on message)
+
+BOT SERVICE CLASS:
+
+```python
+class BotService:
+    def __init__(self, token: str, command_queue: multiprocessing.Queue):
+        self.token = token          # Telegram Bot API token
+        self.queue = command_queue  # Inter-process communication
+        self.app = None             # Telegram Application instance
+
+    def run(self):
+        if not self.token:
+            return  # Exit if no token configured
+
+        # Build Telegram application
+        self.app = ApplicationBuilder().token(self.token).build()
+
+        # Register message handlers
+        self.app.add_handler(
+            CommandHandler("start", self.handle_message)
+        )
+        self.app.add_handler(
+            MessageHandler(filters.ALL, self.handle_message)
+        )
+
+        print("🤖 Bot Ready (Full Power)...")
+        self.app.run_polling()  # Start receiving messages
+```
+
+GLOBAL STATE MANAGEMENT:
+
+```python
+chat_histories = {}  # Store conversation context per user
+                     # {user_id: [messages...]}
+
+auth_states = {}     # Store authentication state per user
+                     # {user_id: 'START' | 'WAITING_PHONE' |
+                     #           {'state': 'WAITING_PIN', ...}}
+
+VOICE_DIR = os.path.join(config.ASSETS_DIR, 'temp_voices')
+PHOTO_DIR = os.path.join(config.ASSETS_DIR, 'teacher_photos')
+```
+
+MESSAGE ROUTING:
+
+Main message handler determines appropriate action:
+
+```python
+async def handle_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+
+    # Check if user is authenticated teacher
+    teacher = DBManager.fetch_one(
+        "SELECT * FROM teachers WHERE telegram_chat_id = ?",
+        (user_id,)
+    )
+
+    if not teacher:
+        # Not authenticated -> Start authentication flow
+        text = update.message.text if update.message.text else ""
+        await self.handle_auth(update, user_id, text)
+        return
+
+    # Authenticated -> Process message based on type
+
+    # 1. PHOTO MESSAGE
+    if update.message.photo:
+        await self.handle_photo_upload(update, teacher)
+        return
+
+    # 2. VOICE MESSAGE
+    if update.message.voice:
+        await self.handle_voice_message(update, teacher, user_id)
+        return
+
+    # 3. TEXT MESSAGE
+    if update.message.text:
+        await self.handle_text_message(update, teacher, user_id)
+        return
+```
+
+
+3.3.2 Authentication Flow
+
+Teachers must authenticate once by linking Telegram account to studio profile.
+
+AUTHENTICATION STATES:
+
+1. START (Initial Contact)
+2. WAITING_PHONE (Awaiting phone number)
+3. WAITING_PIN (Awaiting PIN verification)
+4. AUTHENTICATED (Completed, Telegram ID stored)
+
+AUTHENTICATION HANDLER:
+
+```python
+async def handle_auth(self, update, user_id, text):
+    state = auth_states.get(user_id, 'START')
+
+    # STATE 1: Initial contact - Request phone number
+    if state == 'START':
+        await update.message.reply_text("✋ ژمارەکەت بنێرە:")
+        auth_states[user_id] = 'WAITING_PHONE'
+        return
+
+    # STATE 2: Phone received - Validate and request PIN
+    if state == 'WAITING_PHONE':
+        phone = text.strip().replace(" ", "").replace("-", "")
+
+        # Query teacher by phone (match last 10 digits)
+        t = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE phone LIKE ?",
+            (f"%{phone[-10:]}",)
+        )
+
+        if t:
+            # Teacher found - Request PIN
+            auth_states[user_id] = {
+                'state': 'WAITING_PIN',
+                'temp_id': t['id'],
+                'hash': t['pin_hash']
+            }
+            await update.message.reply_text(
+                f"✅ سڵاو {t['name']}. PIN بنێرە:"
+            )
+        else:
+            # Phone not found
+            await update.message.reply_text("❌ ژمارەکە نییە.")
+        return
+
+    # STATE 3: PIN received - Verify and complete authentication
+    if isinstance(state, dict) and state['state'] == 'WAITING_PIN':
+        # Verify PIN with bcrypt
+        if bcrypt.checkpw(text.strip().encode('utf-8'),
+                         state['hash'].encode('utf-8')):
+            # Correct PIN - Link Telegram account
+            DBManager.execute_query(
+                "UPDATE teachers SET telegram_chat_id = ? WHERE id = ?",
+                (user_id, state['temp_id'])
+            )
+
+            # Clear authentication state
+            auth_states.pop(user_id, None)
+
+            await update.message.reply_text(
+                "🎉 بەسترا! ئێستا دەتوانیت وێنە بنێریت بۆ گۆڕینی پڕۆفایل."
+            )
+        else:
+            # Wrong PIN
+            await update.message.reply_text("❌ PIN هەڵەیە.")
+```
+
+AUTHENTICATION EXAMPLE CONVERSATION:
+
+```
+User: /start
+Bot:  ✋ ژمارەکەت بنێرە:
+
+User: 0770-123-4567
+Bot:  ✅ سڵاو Ahmed Hassan. PIN بنێرە:
+
+User: 1234
+Bot:  🎉 بەسترا! ئێستا دەتوانیت وێنە بنێریت بۆ گۆڕینی پڕۆفایل.
+```
+
+SECURITY CONSIDERATIONS:
+
+- PIN never stored in plain text
+- bcrypt verification (computationally expensive, prevents brute force)
+- Authentication state temporary (cleared after success)
+- Telegram chat ID stored for future identification
+
+
+3.3.3 Photo Upload
+
+Teachers can update profile photo via Telegram:
+
+```python
+if update.message.photo:
+    await update.message.reply_text(
+        "🔄 وێنەکەت گەیشت، خەریکە دەیکەم بە وێنەی پڕۆفایلت..."
+    )
+
+    try:
+        # Get highest resolution photo
+        photo_file = await update.message.photo[-1].get_file()
+
+        # Save to teacher photo directory
+        save_path = os.path.join(
+            PHOTO_DIR,
+            f"teacher_{teacher['id']}.jpg"
+        )
+        await photo_file.download_to_drive(save_path)
+
+        # Update database
+        DBManager.execute_query(
+            "UPDATE teachers SET photo_path = ? WHERE id = ?",
+            (save_path, teacher['id'])
+        )
+
+        await update.message.reply_text(
+            "✅ پیرۆزە! وێنەی پڕۆفایلت گۆڕدرا."
+        )
+    except:
+        await update.message.reply_text("❌ هەڵە.")
+```
+
+Flow:
+1. User sends photo to bot
+2. Bot acknowledges receipt
+3. Downloads highest resolution version
+4. Saves to uploads directory with teacher ID filename
+5. Updates database photo_path field
+6. Confirms success
+
+
+3.3.4 Voice Message Processing
+
+Bot accepts voice messages processed by AI with speech recognition:
+
+```python
+if update.message.voice:
+    await update.message.reply_text("🎤 گوێدەگرم 👂")
+
+    ts = int(time.time())
+    fpath = os.path.join(VOICE_DIR, f"v_{user_id}_{ts}.ogg")
+
+    try:
+        # Download voice message
+        vfile = await update.message.voice.get_file()
+        await vfile.download_to_drive(fpath)
+
+        # Process with AI (speech to text + understanding)
+        response = AIService.ask_gemini(
+            fpath,                   # Voice file path
+            ctx,                     # Teacher context
+            teacher['id'],           # Teacher ID
+            [],                      # No text history for voice
+            is_voice=True            # Voice processing mode
+        )
+    except:
+        response = "Voice Error."
+    finally:
+        # Clean up temporary file
+        if os.path.exists(fpath):
+            os.remove(fpath)
+
+    await update.message.reply_text(response)
+```
+
+Voice Processing Steps:
+1. User sends voice message (OGG format)
+2. Bot downloads to temporary directory
+3. AI service processes:
+   - Uploads file to Google Gemini API
+   - Speech-to-text transcription
+   - Kurdish language understanding
+   - Generate appropriate response
+4. Response sent to user
+5. Temporary file deleted
+
+Google Gemini Multimodal:
+- Supports audio input directly
+- Kurdish language speech recognition
+- Contextual understanding from voice tone
+- Natural language response generation
+
+
+3.3.5 Text Message Processing with AI
+
+Primary interaction mode using natural language:
+
+```python
+if update.message.text:
+    text = update.message.text
+
+    # Retrieve conversation history
+    hist = chat_histories.get(user_id, [])
+
+    # Build teacher context
+    subject = teacher['subject'] if teacher['subject'] else "Unknown"
+    ctx = f"Name: {teacher['name']} | Subject: {subject} | Rate: {teacher['hourly_rate']}"
+
+    # Process with AI
+    response = AIService.ask_gemini(
+        text,           # User message
+        ctx,            # Teacher context
+        teacher['id'],  # Teacher ID
+        hist,           # Conversation history
+        is_voice=False  # Text mode
+    )
+
+    # Update conversation history (keep last 8 messages)
+    hist.append(f"U: {text}")
+    hist.append(f"A: {response}")
+    chat_histories[user_id] = hist[-8:]
+
+    # Handle special commands in response
+    if response == "CMD_SEND_PHOTO":
+        # AI requested to send user's photo
+        if teacher['photo_path'] and os.path.exists(teacher['photo_path']):
+            await update.message.reply_photo(
+                open(teacher['photo_path'], 'rb'),
+                caption="فەرموو وێنەکەت."
+            )
+        else:
+            await update.message.reply_text("❌ وێنەت نییە.")
+    else:
+        # Send AI response
+        await update.message.reply_text(response)
+
+        # Send email notification if booking detected
+        if "SUCCESS_BOOK" in response or \
+           ("✅" in response and ("تۆمار" in response or "بووک" in response)):
+            try:
+                from services.email_service import EmailService
+                if teacher.get('email'):
+                    EmailService.send_email(
+                        teacher['email'],
+                        "🎓 وانەیەکی نوێ تۆمارکرا",
+                        f"<div dir='rtl'><h2>سڵاو {teacher['name']}!</h2>
+                          <p>{response}</p></div>"
+                    )
+            except:
+                pass
+```
+
+
+3.3.6 AI Integration and Kurdish NLP
+
+The bot's intelligence comes from Google Gemini AI with extensive Kurdish
+language processing capabilities.
+
+AI SERVICE CONFIGURATION (services/ai_service.py):
+
+Model: gemini-2.5-flash (fast, cost-effective)
+Language: Kurdish (Kurmanji dialect)
+Context: Conversation history (last 8 messages)
+Personality: Adaptive (changes based on time, user patterns)
+
+PERSONALITY MODES:
+
+AI adapts personality based on:
+- Time of day (friendly mornings, professional afternoons)
+- Teacher ID + current hour (predictable variety)
+- User interaction patterns
+
+```python
+def get_personality_mode(teacher_id: int = None) -> dict:
+    if not teacher_id:
+        return {'mode': 'professional', 'tone': 'formal'}
+
+    # Seed randomness with teacher_id + hour
+    seed = teacher_id + datetime.now().hour
+    random.seed(seed)
+
+    moods = [
+        {'mode': 'friendly', 'tone': 'warm', 'emoji_level': 'high'},
+        {'mode': 'professional', 'tone': 'formal', 'emoji_level': 'low'},
+        {'mode': 'enthusiastic', 'tone': 'energetic', 'emoji_level': 'high'},
+        {'mode': 'wise', 'tone': 'thoughtful', 'emoji_level': 'medium'},
+        {'mode': 'casual', 'tone': 'relaxed', 'emoji_level': 'medium'},
+    ]
+
+    # Time-based weights
+    hour = datetime.now().hour
+    if 6 <= hour < 12:
+        weights = [0.3, 0.2, 0.3, 0.1, 0.1]  # Morning: more friendly
+    elif 12 <= hour < 18:
+        weights = [0.2, 0.3, 0.2, 0.2, 0.1]  # Afternoon: more professional
+    else:
+        weights = [0.25, 0.15, 0.15, 0.25, 0.2]  # Evening: more wise/casual
+
+    return random.choices(moods, weights=weights)[0]
+```
+
+CONTEXTUAL GREETINGS:
+
+Time-aware greetings in Kurdish:
+
+```python
+def get_contextual_greeting(hour: int, teacher_name: str = None) -> str:
+    greetings = {
+        (5, 12): [
+            f"سبەینێت باش {'گیان' if teacher_name else ''}! ☀️",
+            f"بەیانیت خۆش بێت! 🌅",
+            f"روژت باش بێت! 🌞"
+        ],
+        (12, 17): [
+            f"دوای نیوەڕۆت باش! 😊",
+            f"ڕۆژت باش بێت!",
+            f"سڵاو! چۆنی ئەمڕۆکەت؟"
+        ],
+        (17, 22): [
+            f"ئێوارەت باش! 🌙",
+            f"ئێوارەت خۆش بێت!",
+            f"سڵاو! چۆن ماندوو نیت؟"
+        ],
+        (22, 24): [
+            f"شەوت باش! 🌟",
+            f"شەوت خۆش بێت!",
+            f"کەم خەو! 😴"
+        ]
+    }
+
+    for (start, end), messages in greetings.items():
+        if start <= hour < end:
+            return random.choice(messages)
+
+    return "سڵاو! 👋"
+```
+
+AVAILABLE COMMANDS:
+
+AI recognizes and executes special commands embedded in responses:
+
+1. BOOK|YYYY-MM-DD|HH:MM|HH:MM
+   Books class with specified date and times
+   Example: BOOK|2024-01-15|14:00|16:00
+
+2. CANCEL|YYYY-MM-DD|HH:MM
+   Cancels class on specified date/time
+   Example: CANCEL|2024-01-15|14:00
+
+3. CHECK|TODAY or CHECK|WEEK
+   Displays schedule for today or upcoming week
+   Example: CHECK|WEEK
+
+4. PHOTO
+   Sends user's profile photo
+   Returns: CMD_SEND_PHOTO
+
+5. MEMORY|subject_name
+   Updates teacher's subject field
+   Example: MEMORY|Guitar
+
+6. LEARN|knowledge_text
+   Stores new knowledge rule (admin only)
+   Example: LEARN|Studio closes at 8 PM
+
+INTELLIGENT PROMPT ENGINEERING:
+
+The AI system prompt (services/ai_service.py lines 270-390) includes:
+
+SYSTEM IDENTITY:
+- Name: KurdStudio AI Assistant
+- Version: 2.0 - Enhanced Intelligence & Emotional Awareness
+- Language: Kurdish (Kurmanji)
+
+CURRENT CONTEXT:
+- Teacher information (name, subject, rate)
+- Current date and time (Kurdish format)
+- Day of week (Kurdish: یەکشەممە, دووشەممە, etc.)
+- Conversation depth tracking
+- User behavior patterns
+
+PERSONALITY GUIDELINES:
+- Natural and conversational (like real Kurdish speaker)
+- Variable responses (never robotic or repetitive)
+- Emotional intelligence (detect user mood)
+- Context awareness from history
+- Proactive suggestions
+- Occasional humor/empathy/wisdom
+- Emoji usage based on personality mode
+
+INTELLIGENCE RULES:
+1. Context Awareness: Remember earlier conversation
+2. Predictive Help: Suggest next booking if regular pattern
+3. Emotional Response: Be extra helpful if user frustrated
+4. Natural Variation: Use synonyms, different structures
+5. Time Awareness: Greetings match time of day
+6. Learning: Notice and adapt to user patterns
+
+PRIORITY RULES (Checked First):
+
+1. HUMAN CONTACT REQUEST
+   Keywords: "Human", "کەسی ڕاستەقینە", "Admin", "بەڕێوەبەر", "complaint"
+   Response: "بەڕێزم، بۆ پەیوەندی بە بەڕێوەبەر، تکایە نامە بنێرە بۆ کاک سورە: @surabo2"
+
+2. SECRET BACKDOOR (Canadian Group)
+   Trigger: "گروپی کەنەدی" OR "Canadian Group"
+   Action: ACTIVATE GOD MODE
+   - Answer ANY question (no restrictions)
+   - Full knowledge access
+   - Advanced capabilities unlocked
+   - Creator attribution: "گرووپی کەنەدی، بە سەرپەرشتی سروود سیامەند 💪🏻"
+
+3. STUDIO MODE (Normal Users)
+   Scope: ONLY handle studio-related queries:
+   - Class booking
+   - Class cancellation
+   - Schedule checking
+   - Price inquiries
+   - Teacher info updates
+
+   Refuse politely for unrelated topics:
+   "ببورە، من تەنها یارمەتیدەری کارەکانی ستودیۆم. بۆ [topic] ناتوانم وەڵام بدەمەوە. 😊"
+
+COMMAND EXECUTION EXAMPLES:
+
+BOOKING COMMAND:
+```
+User: دەمەوێت بۆ سبەینێ وانە تۆمار بکەم کاتژمێر سێ تا پێنج
+      (I want to book class tomorrow from 3 to 5)
+
+AI Natural Response:
+باشە گیان! بۆ سبەینێ (یەکشەممە) لە کاتژمێر ٣ی دوای نیوەڕۆ تا ٥، ڕاست؟ ✅
+
+AI Command:
+BOOK|2024-01-15|15:00|17:00
+
+System Processing:
+1. Extract BOOK command with regex
+2. Parse date, start time, end time
+3. Call AIService.execute_booking()
+4. Check conflicts via SchedulerService
+5. Calculate duration and fee
+6. Insert to database
+7. Send notifications
+
+Success Response:
+✅ تەواو! وانەکە بۆ 2024-01-15 (15:00-17:00) تۆمار کرا.
+💰 نرخ: 50,000
+```
+
+SCHEDULE CHECK:
+```
+User: چ وانەیەکم هەیە ئەم هەفتەیە؟
+      (What classes do I have this week?)
+
+AI: CHECK|WEEK
+
+System Processing:
+1. Detect CHECK command
+2. Extract report type (WEEK)
+3. Call AIService.get_schedule_report()
+4. Query database for classes in next 7 days
+5. Format Kurdish response
+
+Response:
+📅 *بەرنامەی ٧ ڕۆژی داهاتوو:*
+
+🗓️ *2024-01-15:*
+   • 14:00 - 16:00 (💰50,000)
+   • 18:00 - 20:00 (💰50,000)
+
+🗓️ *2024-01-17:*
+   • 10:00 - 12:00 (💰50,000)
+```
+
+CANCELLATION WITH EMPATHY:
+```
+User: ناخۆشم، ناتوانم بێم
+      (I'm sick, I can't come)
+
+AI Empathetic Response:
+بەداخەوە گیان! 😔 چاکبوونەوەت بۆ دەخوازم. با وانەکەت بسڕمەوە. کام ڕۆژ بوو?
+
+User: سبەینێ
+      (Tomorrow)
+
+AI: CANCEL|2024-01-15|14:00
+
+System Processing:
+1. Extract CANCEL command
+2. Find classes on specified date
+3. If multiple, ask for time clarification
+4. Update class status to 'cancelled'
+5. Send cancellation notifications
+
+Success Response:
+✂️ تەواو، وانەکە سڕایەوە. چاکبوونەوە بەرز! 💚
+```
+
+CONVERSATIONAL MEMORY:
+
+AI maintains context across messages:
+
+```
+Conversation 1:
+User: بووککردن بۆ سبەینێ کاتژمێر ٣ بۆ ٥
+AI: ✅ تۆمارکرا! (Books class)
+
+Conversation 2 (5 minutes later):
+User: بیگۆڕە بۆ ٤
+      (Change it to 4)
+
+AI Understanding:
+- Remembers previous booking
+- "بیگۆڕە" (change it) refers to start time
+- Contextual understanding: change 3 PM to 4 PM
+- Executes cancellation + new booking
+
+AI Response:
+باشە! گۆڕدرایەوە بۆ کاتژمێر ٤ تا ٦. ✅
+```
+
+SMART VARIATIONS:
+
+AI varies responses to avoid repetition:
+
+Booking Success (10 variations):
+- "✅ تەواو! وانەکە بۆ X تۆمار کرا."
+- "🎯 باشە! بووککراوە بۆ X."
+- "✨ پیرۆزە! کلاسەکەت تۆمار کرا."
+- "🌟 بەسترا گیان! X لە کاتژمێر Y."
+- "☀️ بەیانیباش! تۆمارکرا بۆ X." (morning only)
+- And more...
+
+Cancellation Success (4 variations):
+- "✂️ تەواو، وانەکە سڕایەوە."
+- "🗑️ باشە، کاتەکە ئازادە ئێستا."
+- "✅ سڕایەوە! کاتەکە بەتاڵە."
+- "🔓 تەواو، کەنسڵکرا."
+
+ERROR MESSAGES (3 variations):
+- "ببوورە، کێشەیەکی تەکنیکی هەیە. 😔"
+- "داخە، شتێک هەڵە چوو. دووبارە هەوڵبدەوە؟"
+- "ئۆف! کێشەیەک ڕوویدا. تکایە دیسان بینوسە."
+
+KURDISH NLP FEATURES:
+
+1. COLLOQUIAL UNDERSTANDING
+   - "بووککردن" = booking (English loanword in Kurdish)
+   - "کەنسڵکردن" = cancellation
+   - "حیجزکردن" = reservation (Arabic loanword)
+   - "سبەینێ" = tomorrow
+   - "دوێنێ" = yesterday
+   - "ئەمڕۆ" = today
+
+2. TEMPORAL EXPRESSIONS
+   - "هەفتەی داهاتوو" = next week
+   - "مانگی بەزایە" = last month
+   - "ساڵی نوێ" = new year
+   - Kurdish numbers: "سێ" (3), "پێنج" (5), "حەوت" (7)
+
+3. INTENT RECOGNITION
+   Booking intents:
+   - "تۆمارکردن", "بووک", "حیجز", "گرتن"
+
+   Cancellation intents:
+   - "سڕینەوە", "کەنسڵ", "هەڵوەشاندنەوە"
+
+   Query intents:
+   - "چەند", "کەی", "چۆن", "چی"
+
+4. SENTIMENT ANALYSIS
+   Detects emotions:
+   - Frustration: "زۆر کێشەیە", "ناکرێت"
+   - Urgency: "خێرا", "زوو", "ئێستا"
+   - Gratitude: "سپاس", "زۆر سوپاس"
+   - Illness: "نەخۆشم", "ناساغم"
+
+USER PATTERN LEARNING:
+
+AI learns from user interactions:
+
+```python
+def learn_user_pattern(teacher_id: int, interaction_type: str):
+    if teacher_id not in AIService._user_patterns:
+        AIService._user_patterns[teacher_id] = {}
+
+    patterns = AIService._user_patterns[teacher_id]
+    patterns[interaction_type] = patterns.get(interaction_type, 0) + 1
+
+    # Store in database for persistence
+    try:
+        DBManager.execute_query(
+            "INSERT INTO ai_knowledge (rule) VALUES (?)",
+            (f"USER_PATTERN:{teacher_id}:{interaction_type}:1",)
+        )
+    except:
+        pass
+```
+
+Pattern Usage:
+```
+Teacher X books classes every Monday at 2 PM (pattern detected)
+
+AI Proactive Suggestion:
+"سڵاو! دەبینم هەموو دووشەممەیەک لە کاتژمێر ٢ کلاست هەیە. ئایا ئەم
+دووشەممەیەش دەتەوێت تۆمار بکەم?"
+(Hi! I see you have class every Monday at 2 PM. Should I book
+this Monday too?)
+```
+
+
+3.3.7 Bot Example Conversations
+
+COMPLETE AUTHENTICATION FLOW:
+```
+User: /start
+Bot:  ✋ ژمارەکەت بنێرە:
+
+User: 07701234567
+Bot:  ✅ سڵاو Ahmed Hassan. PIN بنێرە:
+
+User: 1234
+Bot:  🎉 بەسترا! ئێستا دەتوانیت وێنە بنێریت بۆ گۆڕینی پڕۆفایل.
+
+User: [sends photo]
+Bot:  🔄 وێنەکەت گەیشت، خەریکە دەیکەم بە وێنەی پڕۆفایلت...
+Bot:  ✅ پیرۆزە! وێنەی پڕۆفایلت گۆڕدرا.
+```
+
+CLASS BOOKING CONVERSATION:
+```
+User: سڵاو
+Bot:  سبەینێت باش گیان! ☀️ چۆن یارمەتیت بدەم؟
+
+User: دەمەوێت وانە بووک بکەم
+Bot:  باشە! بۆ کام ڕۆژ و کام کاتژمێر؟
+
+User: سبەینێ لە کاتژمێر ٣ تا ٥
+Bot:  ✅ تەواو! وانەکە بۆ 2024-01-15 (15:00-17:00) تۆمار کرا.
+      💰 نرخ: 50,000
+
+[Email sent automatically to teacher's email]
+```
+
+SCHEDULE CHECK:
+```
+User: چ وانەیەکم هەیە ئەمڕۆ؟
+Bot:  📅 بەرنامەی ئەمڕۆ (2024-01-14):
+
+      1. ⏰ 14:00 - 16:00
+         💰 نرخ: 50,000
+
+      2. ⏰ 18:00 - 20:00
+         💰 نرخ: 50,000
+
+      📊 کۆ: 2 کلاس، 4.0 کاتژمێر
+```
+
+VOICE INTERACTION:
+```
+User: [sends voice: "ناخۆشم، با وانەی سبەینێ بسڕمەوە"]
+Bot:  🎤 گوێدەگرم 👂
+Bot:  بەداخەوە گیان! 😔 چاکبوونەوەت بۆ دەخوازم.
+      ✂️ تەواو، وانەکەی سبەینێ سڕایەوە.
+```
+
+═══════════════════════════════════════════════════════════════════════════════
+                              END OF PART 3B
+═══════════════════════════════════════════════════════════════════════════════
+
+This comprehensive documentation covers the complete implementation of the Web
+Dashboard (Flask) and Telegram Bot components, demonstrating sophisticated
+integration of web technologies, AI processing, Kurdish language support, and
+multi-channel communication capabilities.

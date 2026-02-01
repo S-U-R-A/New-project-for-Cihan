@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>داشبۆردی بەڕێوەبەر</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+        }
+
+        .glass-strong {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .stat-card {
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+
+        .sidebar {
+            background: linear-gradient(180deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.9) 100%);
+            backdrop-filter: blur(20px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            transition: all 0.3s;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-item {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(-5px);
+        }
+
+        .nav-item.active {
+            background: rgba(255, 255, 255, 0.2);
+            border-right: 4px solid #fff;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+            animation: fadeIn 0.3s;
+        }
+
+        .table-row:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge-success { background: #10b981; color: white; }
+        .badge-warning { background: #f59e0b; color: white; }
+        .badge-danger { background: #ef4444; color: white; }
+        .badge-info { background: #3b82f6; color: white; }
+    </style>
+</head>
+<body class="p-0 m-0">
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <div class="sidebar w-72 p-6 text-white shadow-2xl">
+            <div class="mb-8">
+                <h1 class="text-3xl font-black mb-2">👑 بەشی بەڕێوەبردن</h1>
+                <p class="text-sm opacity-80">بەخێربێیت، {{ admin_name }}</p>
+            </div>
+
+            <nav class="space-y-2">
+                <div class="nav-item active p-4 rounded-lg" onclick="showSection('dashboard')">
+                    <span class="text-2xl">📊</span>
+                    <span class="mr-3 font-bold">داشبۆرد</span>
+                </div>
+                <div class="nav-item p-4 rounded-lg" onclick="showSection('teachers')">
+                    <span class="text-2xl">👥</span>
+                    <span class="mr-3 font-bold">مامۆستایان</span>
+                </div>
+                <div class="nav-item p-4 rounded-lg" onclick="showSection('classes')">
+                    <span class="text-2xl">📅</span>
+                    <span class="mr-3 font-bold">وانەکان</span>
+                </div>
+                <div class="nav-item p-4 rounded-lg" onclick="showSection('payments')">
+                    <span class="text-2xl">💰</span>
+                    <span class="mr-3 font-bold">پارەدان</span>
+                </div>
+                <div class="nav-item p-4 rounded-lg" onclick="showSection('settings')">
+                    <span class="text-2xl">⚙️</span>
+                    <span class="mr-3 font-bold">رێکخستنەکان</span>
+                </div>
+                <div class="nav-item p-4 rounded-lg" onclick="showSection('reports')">
+                    <span class="text-2xl">📈</span>
+                    <span class="mr-3 font-bold">ڕاپۆرتەکان</span>
+                </div>
+            </nav>
+
+            <div class="mt-auto pt-8">
+                <a href="/admin/logout" class="block p-4 bg-red-500/30 hover:bg-red-500/50 rounded-lg text-center font-bold transition">
+                    🚪 دەرچوون
+                </a>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 p-8 overflow-y-auto">
+
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="section active">
+                <h2 class="text-4xl font-black text-white mb-8">📊 داشبۆردی سەرەکی</h2>
+
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="glass-strong stat-card p-6 rounded-2xl text-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-5xl">👥</span>
+                            <span class="badge badge-info">کۆ</span>
+                        </div>
+                        <h3 class="text-3xl font-black">{{ total_teachers }}</h3>
+                        <p class="text-sm opacity-80">مامۆستا</p>
+                    </div>
+
+                    <div class="glass-strong stat-card p-6 rounded-2xl text-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-5xl">📚</span>
+                            <span class="badge badge-success">چالاک</span>
+                        </div>
+                        <h3 class="text-3xl font-black">{{ total_classes }}</h3>
+                        <p class="text-sm opacity-80">وانە</p>
+                    </div>
+
+                    <div class="glass-strong stat-card p-6 rounded-2xl text-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-5xl">💵</span>
+                            <span class="badge badge-warning">داهات</span>
+                        </div>
+                        <h3 class="text-3xl font-black">{{ '{:,}'.format(total_revenue|int) }}</h3>
+                        <p class="text-sm opacity-80">دینار</p>
+                    </div>
+
+                    <div class="glass-strong stat-card p-6 rounded-2xl text-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-5xl">⚠️</span>
+                            <span class="badge badge-danger">قەرز</span>
+                        </div>
+                        <h3 class="text-3xl font-black">{{ '{:,}'.format(total_debt|int) }}</h3>
+                        <p class="text-sm opacity-80">دینار</p>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <div class="glass-strong p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold text-white mb-4">📊 ئاماری مانگانە</h3>
+                        <canvas id="monthlyChart"></canvas>
+                    </div>
+                    <div class="glass-strong p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold text-white mb-4">💰 پارەدان لە بەرامبەر قەرز</h3>
+                        <canvas id="paymentChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Activities -->
+                <div class="glass-strong p-6 rounded-2xl">
+                    <h3 class="text-xl font-bold text-white mb-4">🔔 چالاکییە تازەکان</h3>
+                    <div class="space-y-3">
+                        <div class="bg-white/5 p-4 rounded-lg flex items-center justify-between">
+                            <div>
+                                <p class="text-white font-bold">وانەیەکی نوێ تۆمارکرا</p>
+                                <p class="text-sm text-white/60">٥ خولەک لەمەوبەر</p>
+                            </div>
+                            <span class="badge badge-success">نوێ</span>
+                        </div>
+                        <div class="bg-white/5 p-4 rounded-lg flex items-center justify-between">
+                            <div>
+                                <p class="text-white font-bold">مامۆستایەکی نوێ زیادکرا</p>
+                                <p class="text-sm text-white/60">١ کاتژمێر لەمەوبەر</p>
+                            </div>
+                            <span class="badge badge-info">زیادکراو</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers Section -->
+            <div id="teachers" class="section">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-4xl font-black text-white">👥 بەڕێوەبردنی مامۆستایان</h2>
+                    <button onclick="openAddTeacherModal()" class="btn-primary px-6 py-3 rounded-xl text-white font-bold shadow-lg">
+                        ➕ زیادکردنی مامۆستا
+                    </button>
+                </div>
+
+                <div class="glass-strong p-6 rounded-2xl overflow-x-auto">
+                    <table class="w-full text-white">
+                        <thead>
+                            <tr class="border-b border-white/20">
+                                <th class="p-4 text-right">#</th>
+                                <th class="p-4 text-right">ناو</th>
+                                <th class="p-4 text-right">ژمارە</th>
+                                <th class="p-4 text-right">ئیمەیڵ</th>
+                                <th class="p-4 text-right">بابەت</th>
+                                <th class="p-4 text-right">نرخ</th>
+                                <th class="p-4 text-right">کردارەکان</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for teacher in teachers %}
+                            <tr class="table-row border-b border-white/10">
+                                <td class="p-4">{{ loop.index }}</td>
+                                <td class="p-4 font-bold">{{ teacher['name'] }}</td>
+                                <td class="p-4">{{ teacher['phone'] }}</td>
+                                <td class="p-4">{{ teacher['email'] or 'نییە' }}</td>
+                                <td class="p-4">{{ teacher['subject'] or '-' }}</td>
+                                <td class="p-4">{{ '{:,}'.format(teacher['hourly_rate']) }} IQD</td>
+                                <td class="p-4">
+                                    <button onclick="viewTeacher({{ teacher['id'] }})" class="bg-blue-500 hover:bg-blue-600 px-3 py-1 rounded-lg text-sm">
+                                        👁️ بینین
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Classes Section -->
+            <div id="classes" class="section">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-4xl font-black text-white">📅 بەڕێوەبردنی وانەکان</h2>
+                    <button onclick="openAddClassModal()" class="btn-primary px-6 py-3 rounded-xl text-white font-bold shadow-lg">
+                        ➕ تۆماری وانە
+                    </button>
+                </div>
+
+                <div class="glass-strong p-6 rounded-2xl">
+                    <div class="mb-4">
+                        <input type="date" id="classDateFilter" class="bg-white/10 border border-white/20 text-white px-4 py-2 rounded-lg" onchange="filterClasses()">
+                    </div>
+                    <div id="classesTable">
+                        <p class="text-white text-center py-8">هیچ وانەیەک نییە</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payments Section -->
+            <div id="payments" class="section">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-4xl font-black text-white">💰 بەڕێوەبردنی پارەدان</h2>
+                    <button onclick="openAddPaymentModal()" class="btn-primary px-6 py-3 rounded-xl text-white font-bold shadow-lg">
+                        ➕ تۆماری پارەدان
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div class="glass-strong p-6 rounded-2xl text-white">
+                        <h3 class="text-lg font-bold mb-2">کۆی پارەی دراو</h3>
+                        <p class="text-3xl font-black text-green-400">{{ '{:,}'.format(total_paid|int) }} IQD</p>
+                    </div>
+                    <div class="glass-strong p-6 rounded-2xl text-white">
+                        <h3 class="text-lg font-bold mb-2">کۆی داهات</h3>
+                        <p class="text-3xl font-black text-blue-400">{{ '{:,}'.format(total_revenue|int) }} IQD</p>
+                    </div>
+                    <div class="glass-strong p-6 rounded-2xl text-white">
+                        <h3 class="text-lg font-bold mb-2">قەرزی کۆ</h3>
+                        <p class="text-3xl font-black text-red-400">{{ '{:,}'.format(total_debt|int) }} IQD</p>
+                    </div>
+                </div>
+
+                <div class="glass-strong p-6 rounded-2xl">
+                    <h3 class="text-xl font-bold text-white mb-4">قەرزەکانی مامۆستایان</h3>
+                    <div id="debtsList"></div>
+                </div>
+            </div>
+
+            <!-- Settings Section -->
+            <div id="settings" class="section">
+                <h2 class="text-4xl font-black text-white mb-8">⚙️ رێکخستنەکان</h2>
+
+                <!-- Navigation tabs for settings -->
+                <div class="flex gap-4 mb-6 overflow-x-auto">
+                    <button onclick="showSettingsTab('basic')" class="settings-tab active px-6 py-3 rounded-xl font-bold bg-white/20 text-white hover:bg-white/30 transition">
+                        📋 بنەڕەتی
+                    </button>
+                    <button onclick="showSettingsTab('notifications')" class="settings-tab px-6 py-3 rounded-xl font-bold bg-white/10 text-white hover:bg-white/20 transition">
+                        🔔 ئاگەدارکردنەوەکان
+                    </button>
+                    <button onclick="showSettingsTab('advanced-notifications')" class="settings-tab px-6 py-3 rounded-xl font-bold bg-white/10 text-white hover:bg-white/20 transition">
+                        🚀 ئاگەدارکردنەوەی پێشکەوتوو
+                    </button>
+                </div>
+
+                <!-- Basic Settings Tab -->
+                <div id="basic-settings-tab" class="settings-tab-content glass-strong p-6 rounded-2xl mb-6">
+                    <h3 class="text-2xl font-bold text-white mb-6">🎨 رێکخستنەکانی گشتی</h3>
+
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-white font-bold mb-2">کاتی کردنەوە (بەیانی)</label>
+                                <input type="number" id="opening_hour" value="8" min="0" max="23" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                <p class="text-white/60 text-sm mt-1">کاتژمێری دەستپێکی کارکردن</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-white font-bold mb-2">کاتی داخستن (ئێوارە)</label>
+                                <input type="number" id="closing_hour" value="20" min="0" max="23" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                <p class="text-white/60 text-sm mt-1">کاتژمێری کۆتایی کارکردن</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-white font-bold mb-2">نرخی بنەڕەتی کاتژمێر (دینار)</label>
+                                <input type="number" id="default_hourly_rate" value="25000" min="1000" step="1000" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                <p class="text-white/60 text-sm mt-1">نرخی بنەڕەتی بۆ کاتژمێرێکی وانە</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-white font-bold mb-2">دراوی سیستەم</label>
+                                <select id="currency" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                    <option value="IQD" class="bg-gray-800">دینار (IQD)</option>
+                                    <option value="USD" class="bg-gray-800">دۆلار (USD)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button onclick="saveBasicSettings()" class="btn-primary px-8 py-3 rounded-xl text-white font-bold shadow-lg">
+                            💾 پاشەکەوتکردن
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notification Settings Tab -->
+                <div id="notifications-settings-tab" class="settings-tab-content glass-strong p-6 rounded-2xl mb-6 hidden">
+                    <h3 class="text-2xl font-bold text-white mb-6">🔔 رێکخستنەکانی بنەڕەتی ئاگەدارکردنەوە</h3>
+
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-white font-bold mb-2">سنووری قەرز (دینار)</label>
+                            <input type="number" id="debt_threshold" value="{{ settings['debt_threshold'] }}" min="0" step="1000" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                            <p class="text-white/60 text-sm mt-1">کاتێک قەرز لەم بڕە زیاتر بوو، ئاگەدارکردنەوە دەنێردرێت</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-white font-bold mb-2">ماوەی نێوان ئاگەدارکردنەوەکان (ڕۆژ)</label>
+                            <input type="number" id="reminder_interval" value="{{ settings['reminder_interval_days'] }}" min="1" max="30" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                            <p class="text-white/60 text-sm mt-1">هەر چەند ڕۆژێک جارێک ئاگەدارکردنەوە بنێردرێتەوە</p>
+                        </div>
+
+                        <div class="flex items-center p-4 bg-white/5 rounded-xl">
+                            <input type="checkbox" id="reminder_enabled" {{ 'checked' if settings['reminder_enabled'] else '' }} class="w-6 h-6 rounded">
+                            <label class="text-white font-bold mr-3">چالاککردنی سیستەمی ئاگەدارکردنەوە</label>
+                        </div>
+
+                        <button onclick="saveSettings()" class="btn-primary px-8 py-3 rounded-xl text-white font-bold shadow-lg">
+                            💾 پاشەکەوتکردن
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Advanced Notification Settings Tab -->
+                <div id="advanced-notifications-settings-tab" class="settings-tab-content glass-strong p-6 rounded-2xl mb-6 hidden">
+                    <h3 class="text-2xl font-bold text-white mb-6">🚀 رێکخستنەکانی پێشکەوتووی ئاگەدارکردنەوە</h3>
+
+                    <div class="space-y-8">
+                        <!-- Email Notifications -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/10">
+                            <h4 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                📧 ئاگەدارکردنەوەی ئیمەیڵ
+                            </h4>
+                            <div class="space-y-4">
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="email_enabled" checked class="w-6 h-6 rounded">
+                                    <label class="text-white font-bold mr-3">چالاککردنی ناردنی ئیمەیڵ</label>
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">ئیمەیڵی ناردن (SMTP)</label>
+                                    <input type="email" id="smtp_email" placeholder="noreply@studio.com" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-white font-bold mb-2">SMTP Host</label>
+                                        <input type="text" id="smtp_host" placeholder="smtp.gmail.com" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label class="block text-white font-bold mb-2">SMTP Port</label>
+                                        <input type="number" id="smtp_port" value="587" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">وشەی نهێنی SMTP</label>
+                                    <input type="password" id="smtp_password" placeholder="••••••••" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Telegram Notifications -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/10">
+                            <h4 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                📱 ئاگەدارکردنەوەی تێلێگرام
+                            </h4>
+                            <div class="space-y-4">
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="telegram_enabled" checked class="w-6 h-6 rounded">
+                                    <label class="text-white font-bold mr-3">چالاککردنی ناردنی تێلێگرام</label>
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">بۆت تۆکێنی تێلێگرام</label>
+                                    <input type="text" id="telegram_token" placeholder="123456:ABC-DEF..." class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">چەنڵی ئاگەدارکردنەوە (اختیاری)</label>
+                                    <input type="text" id="telegram_channel" placeholder="@channel_name" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                    <p class="text-white/60 text-sm mt-1">کاتێک ئاگەدارکردنەوەیەک دەنێردرێت، بۆ ئەم چەنڵەش دەنێردرێت</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SMS Notifications -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/10">
+                            <h4 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                💬 ئاگەدارکردنەوەی SMS
+                            </h4>
+                            <div class="space-y-4">
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="sms_enabled" class="w-6 h-6 rounded">
+                                    <label class="text-white font-bold mr-3">چالاککردنی ناردنی SMS</label>
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">SMS API Key</label>
+                                    <input type="text" id="sms_api_key" placeholder="API Key" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">ناوی ناردەر</label>
+                                    <input type="text" id="sms_sender" placeholder="Kurdistan Studio" maxlength="11" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notification Types -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/10">
+                            <h4 class="text-xl font-bold text-white mb-4">📋 جۆرەکانی ئاگەدارکردنەوە</h4>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                                    <span class="text-white font-bold">تۆماری وانە</span>
+                                    <div class="flex gap-4">
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">ئیمەیڵ</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">تێلێگرام</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">SMS</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                                    <span class="text-white font-bold">تۆماری پارەدان</span>
+                                    <div class="flex gap-4">
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">ئیمەیڵ</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">تێلێگرام</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">SMS</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                                    <span class="text-white font-bold">ئاگادارکردنەوەی قەرز</span>
+                                    <div class="flex gap-4">
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">ئیمەیڵ</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" checked class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">تێلێگرام</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" class="w-5 h-5 rounded mr-2">
+                                            <span class="text-white text-sm">SMS</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Admin Notifications -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/10">
+                            <h4 class="text-xl font-bold text-white mb-4">👑 ئاگەدارکردنەوەی بەڕێوەبەر</h4>
+                            <div class="space-y-4">
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="admin_notify_all" checked class="w-6 h-6 rounded">
+                                    <label class="text-white font-bold mr-3">ئاگەدارکردنەوەی هەموو چالاکییەکان بۆ بەڕێوەبەر</label>
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">ئیمەیڵی بەڕێوەبەر</label>
+                                    <input type="email" id="admin_email" placeholder="admin@studio.com" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-white font-bold mb-2">تێلێگرامی بەڕێوەبەر</label>
+                                    <input type="text" id="admin_telegram" placeholder="@admin" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="saveAdvancedNotificationSettings()" class="btn-primary px-8 py-3 rounded-xl text-white font-bold shadow-lg w-full">
+                            💾 پاشەکەوتکردنی هەموو رێکخستنەکان
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Section -->
+            <div id="reports" class="section">
+                <h2 class="text-4xl font-black text-white mb-8">📈 ڕاپۆرتەکان</h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="glass-strong p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold text-white mb-4">📊 ڕاپۆرتی مامۆستایان</h3>
+                        <canvas id="teachersChart"></canvas>
+                    </div>
+
+                    <div class="glass-strong p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold text-white mb-4">📅 ڕاپۆرتی وانەکان</h3>
+                        <canvas id="classesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Add Class Modal -->
+    <div id="addClassModal" class="modal">
+        <div class="glass-strong p-8 rounded-2xl w-full max-w-2xl m-4">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-white">➕ تۆماری وانەی نوێ</h3>
+                <button onclick="closeAddClassModal()" class="text-white text-3xl">&times;</button>
+            </div>
+
+            <form id="addClassForm" class="space-y-4">
+                <div>
+                    <label class="block text-white font-bold mb-2">هەڵبژاردنی مامۆستا *</label>
+                    <select name="teacher_id" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                        <option value="" class="bg-gray-800">مامۆستایەک هەڵبژێرە</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher['id'] }}" class="bg-gray-800">{{ teacher['name'] }} - {{ teacher['subject'] or 'بابەت نییە' }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">بەروار *</label>
+                    <input type="date" name="date" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-white font-bold mb-2">کاتی دەستپێک *</label>
+                        <input type="time" name="start_time" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-white font-bold mb-2">کاتی کۆتایی *</label>
+                        <input type="time" name="end_time" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="submit" class="flex-1 btn-primary px-6 py-3 rounded-xl text-white font-bold">
+                        ✅ تۆمارکردن
+                    </button>
+                    <button type="button" onclick="closeAddClassModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 px-6 py-3 rounded-xl text-white font-bold">
+                        ❌ پاشگەزبوونەوە
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Payment Modal -->
+    <div id="addPaymentModal" class="modal">
+        <div class="glass-strong p-8 rounded-2xl w-full max-w-2xl m-4">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-white">➕ تۆماری پارەدانی نوێ</h3>
+                <button onclick="closeAddPaymentModal()" class="text-white text-3xl">&times;</button>
+            </div>
+
+            <form id="addPaymentForm" class="space-y-4">
+                <div>
+                    <label class="block text-white font-bold mb-2">هەڵبژاردنی مامۆستا *</label>
+                    <select name="teacher_id" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                        <option value="" class="bg-gray-800">مامۆستایەک هەڵبژێرە</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher['id'] }}" class="bg-gray-800">{{ teacher['name'] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">بڕی پارە (دینار) *</label>
+                    <input type="number" name="amount" required min="1000" step="1000" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">شێوازی پارەدان</label>
+                    <select name="payment_method" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                        <option value="cash" class="bg-gray-800">کاش</option>
+                        <option value="transfer" class="bg-gray-800">گواستنەوە</option>
+                        <option value="card" class="bg-gray-800">کارت</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">تێبینی</label>
+                    <textarea name="notes" rows="3" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg"></textarea>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="submit" class="flex-1 btn-primary px-6 py-3 rounded-xl text-white font-bold">
+                        ✅ تۆمارکردن
+                    </button>
+                    <button type="button" onclick="closeAddPaymentModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 px-6 py-3 rounded-xl text-white font-bold">
+                        ❌ پاشگەزبوونەوە
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Teacher Modal -->
+    <div id="addTeacherModal" class="modal">
+        <div class="glass-strong p-8 rounded-2xl w-full max-w-2xl m-4">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-white">➕ زیادکردنی مامۆستای نوێ</h3>
+                <button onclick="closeAddTeacherModal()" class="text-white text-3xl">&times;</button>
+            </div>
+
+            <form id="addTeacherForm" class="space-y-4">
+                <div>
+                    <label class="block text-white font-bold mb-2">ناو *</label>
+                    <input type="text" name="name" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-white font-bold mb-2">ژمارەی مۆبایل *</label>
+                        <input type="tel" name="phone" required class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-white font-bold mb-2">PIN کۆد *</label>
+                        <input type="text" name="pin" required value="1234" maxlength="6" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">ئیمەیڵ</label>
+                    <input type="email" name="email" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">بابەت</label>
+                    <input type="text" name="subject" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div>
+                    <label class="block text-white font-bold mb-2">نرخی کاتژمێر (دینار)</label>
+                    <input type="number" name="hourly_rate" value="25000" class="w-full bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg">
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="submit" class="flex-1 btn-primary px-6 py-3 rounded-xl text-white font-bold">
+                        ✅ زیادکردن
+                    </button>
+                    <button type="button" onclick="closeAddTeacherModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 px-6 py-3 rounded-xl text-white font-bold">
+                        ❌ پاشگەزبوونەوە
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Navigation
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            event.target.closest('.nav-item').classList.add('active');
+        }
+
+        // Add Teacher Modal
+        function openAddTeacherModal() {
+            document.getElementById('addTeacherModal').classList.add('show');
+        }
+
+        function closeAddTeacherModal() {
+            document.getElementById('addTeacherModal').classList.remove('show');
+        }
+
+        // Add Teacher Form Submit
+        document.getElementById('addTeacherForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            try {
+                const response = await fetch('/admin/api/add-teacher', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                    closeAddTeacherModal();
+                    location.reload();
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        });
+
+        // Save Settings
+        async function saveSettings() {
+            const settings = {
+                debt_threshold: document.getElementById('debt_threshold').value,
+                reminder_interval_days: document.getElementById('reminder_interval').value,
+                reminder_enabled: document.getElementById('reminder_enabled').checked
+            };
+
+            try {
+                const response = await fetch('/admin/api/update-settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        }
+
+        // Add Class Modal
+        function openAddClassModal() {
+            document.getElementById('addClassModal').classList.add('show');
+        }
+
+        function closeAddClassModal() {
+            document.getElementById('addClassModal').classList.remove('show');
+        }
+
+        // Add Class Form Submit
+        document.getElementById('addClassForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            try {
+                const response = await fetch('/admin/api/add-class', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                    closeAddClassModal();
+                    location.reload();
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        });
+
+        // Add Payment Modal
+        function openAddPaymentModal() {
+            document.getElementById('addPaymentModal').classList.add('show');
+        }
+
+        function closeAddPaymentModal() {
+            document.getElementById('addPaymentModal').classList.remove('show');
+        }
+
+        // Add Payment Form Submit
+        document.getElementById('addPaymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            try {
+                const response = await fetch('/admin/api/add-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                    closeAddPaymentModal();
+                    location.reload();
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        });
+
+        // Load Debts List
+        async function loadDebts() {
+            try {
+                const response = await fetch('/admin/api/get-debts');
+                const result = await response.json();
+
+                if (result.success) {
+                    const container = document.getElementById('debtsList');
+                    if (result.debts.length === 0) {
+                        container.innerHTML = '<p class="text-white/60 text-center py-4">هیچ قەرزێک نییە 🎉</p>';
+                    } else {
+                        container.innerHTML = result.debts.map(debt => `
+                            <div class="bg-white/5 p-4 rounded-lg mb-3 flex items-center justify-between hover:bg-white/10 transition">
+                                <div>
+                                    <p class="text-white font-bold text-lg">${debt.teacher_name}</p>
+                                    <p class="text-white/60 text-sm">${debt.phone} ${debt.email ? '• ' + debt.email : ''}</p>
+                                    <p class="text-white/80 text-sm mt-1">کۆی وانەکان: ${debt.total_fees.toLocaleString()} IQD • پارەی دراو: ${debt.total_paid.toLocaleString()} IQD</p>
+                                </div>
+                                <div class="text-left">
+                                    <p class="text-red-400 font-black text-2xl">${debt.debt.toLocaleString()}</p>
+                                    <p class="text-white/60 text-xs">دینار</p>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading debts:', error);
+            }
+        }
+
+        // Filter Classes by Date
+        async function filterClasses() {
+            const date = document.getElementById('classDateFilter').value;
+            try {
+                const response = await fetch('/admin/api/get-classes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: date })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    const container = document.getElementById('classesTable');
+                    if (result.classes.length === 0) {
+                        container.innerHTML = '<p class="text-white text-center py-8">هیچ وانەیەک نییە</p>';
+                    } else {
+                        container.innerHTML = `
+                            <table class="w-full text-white">
+                                <thead>
+                                    <tr class="border-b border-white/20">
+                                        <th class="p-4 text-right">#</th>
+                                        <th class="p-4 text-right">مامۆستا</th>
+                                        <th class="p-4 text-right">بەروار</th>
+                                        <th class="p-4 text-right">کات</th>
+                                        <th class="p-4 text-right">ماوە</th>
+                                        <th class="p-4 text-right">نرخ</th>
+                                        <th class="p-4 text-right">دۆخ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${result.classes.map((cls, index) => `
+                                        <tr class="table-row border-b border-white/10">
+                                            <td class="p-4">${index + 1}</td>
+                                            <td class="p-4 font-bold">${cls.teacher_name}</td>
+                                            <td class="p-4">${cls.date}</td>
+                                            <td class="p-4">${cls.start_time} - ${cls.end_time}</td>
+                                            <td class="p-4">${cls.duration_hours} کاتژمێر</td>
+                                            <td class="p-4">${cls.fee.toLocaleString()} IQD</td>
+                                            <td class="p-4">
+                                                <span class="badge badge-success">${cls.status}</span>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        `;
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading classes:', error);
+            }
+        }
+
+        // Settings Tab Navigation
+        function showSettingsTab(tabName) {
+            // Hide all tab contents
+            document.querySelectorAll('.settings-tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+
+            // Remove active class from all tabs
+            document.querySelectorAll('.settings-tab').forEach(btn => {
+                btn.classList.remove('active', 'bg-white/20');
+                btn.classList.add('bg-white/10');
+            });
+
+            // Show selected tab content
+            const tabContent = document.getElementById(`${tabName}-settings-tab`);
+            if (tabContent) {
+                tabContent.classList.remove('hidden');
+            }
+
+            // Add active class to clicked tab
+            event.target.classList.add('active', 'bg-white/20');
+            event.target.classList.remove('bg-white/10');
+        }
+
+        // Save Basic Settings
+        async function saveBasicSettings() {
+            const settings = {
+                opening_hour: document.getElementById('opening_hour').value,
+                closing_hour: document.getElementById('closing_hour').value,
+                default_hourly_rate: document.getElementById('default_hourly_rate').value,
+                currency: document.getElementById('currency').value
+            };
+
+            try {
+                const response = await fetch('/admin/api/update-settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        }
+
+        // Save Advanced Notification Settings
+        async function saveAdvancedNotificationSettings() {
+            const settings = {
+                // Email settings
+                email_enabled: document.getElementById('email_enabled').checked,
+                smtp_email: document.getElementById('smtp_email').value,
+                smtp_host: document.getElementById('smtp_host').value,
+                smtp_port: document.getElementById('smtp_port').value,
+                smtp_password: document.getElementById('smtp_password').value,
+
+                // Telegram settings
+                telegram_enabled: document.getElementById('telegram_enabled').checked,
+                telegram_token: document.getElementById('telegram_token').value,
+                telegram_channel: document.getElementById('telegram_channel').value,
+
+                // SMS settings
+                sms_enabled: document.getElementById('sms_enabled').checked,
+                sms_api_key: document.getElementById('sms_api_key').value,
+                sms_sender: document.getElementById('sms_sender').value,
+
+                // Admin settings
+                admin_notify_all: document.getElementById('admin_notify_all').checked,
+                admin_email: document.getElementById('admin_email').value,
+                admin_telegram: document.getElementById('admin_telegram').value
+            };
+
+            try {
+                const response = await fetch('/admin/api/update-settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✅ ' + result.message);
+                } else {
+                    alert('❌ ' + result.message);
+                }
+            } catch (error) {
+                alert('❌ هەڵە: ' + error.message);
+            }
+        }
+
+        // Load initial data
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDebts();
+        });
+
+        // Charts
+        const monthlyCtx = document.getElementById('monthlyChart');
+        new Chart(monthlyCtx, {
+            type: 'line',
+            data: {
+                labels: ['کانوونی دووەم', 'شوبات', 'ئازار', 'نیسان', 'ئایار', 'حوزەیران'],
+                datasets: [{
+                    label: 'داهات (هەزار دینار)',
+                    data: [120, 190, 300, 500, 420, 650],
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { color: 'white' } } },
+                scales: {
+                    y: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                    x: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                }
+            }
+        });
+
+        const paymentCtx = document.getElementById('paymentChart');
+        new Chart(paymentCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['پارەی دراو', 'قەرز'],
+                datasets: [{
+                    data: [{{ total_paid }}, {{ total_debt }}],
+                    backgroundColor: ['#10b981', '#ef4444']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { color: 'white' } } }
+            }
+        });
+    </script>
+</body>
+</html>

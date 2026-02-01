@@ -1,0 +1,1521 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    KURDISTAN STUDIO MANAGEMENT SYSTEM
+              A Multi-Platform Educational Institution Management Solution
+═══════════════════════════════════════════════════════════════════════════════
+
+
+PART E: CHAPTER TWO - METHODOLOGY
+═══════════════════════════════════════════════════════════════════════════════
+
+This chapter presents the comprehensive methodology employed in developing the
+Kurdistan Studio Management System, including development approaches, programming
+languages, frameworks, database design specifications, system architecture, and
+development tools. The methodology section provides technical specifications
+enabling system replication, extension, or adaptation for similar educational
+institution management contexts.
+
+
+2.1 DEVELOPMENT METHODOLOGY
+─────────────────────────────────────────────────────────────────────────────
+
+The Kurdistan Studio Management System development followed an iterative,
+incremental approach combining elements from Agile software development
+methodologies and rapid application development (RAD) practices. This hybrid
+methodology accommodated the project's characteristics including evolving
+requirements, multi-platform complexity, and need for frequent stakeholder
+feedback.
+
+2.1.1 Development Approach
+
+The development process proceeded through several iterative phases:
+
+PHASE 1: REQUIREMENTS ANALYSIS AND PLANNING
+Initial phase focused on identifying stakeholder needs through:
+- Interviews with educational studio administrators regarding operational pain points
+- Analysis of existing manual processes for scheduling, financial tracking, and
+  communication
+- Documentation of functional requirements (scheduling, payments, notifications,
+  reporting)
+- Identification of non-functional requirements (security, performance, usability,
+  localization)
+- Technology selection based on requirements, team expertise, and platform constraints
+
+PHASE 2: DATABASE DESIGN AND CORE ARCHITECTURE
+Foundation establishment included:
+- Entity-relationship modeling identifying core entities (teachers, classes,
+  payments, invoices)
+- Database schema design with normalization to third normal form
+- Core service architecture definition (finance, scheduling, notifications, email)
+- Database abstraction layer implementation for CRUD operations
+- Initial data model testing with sample data
+
+PHASE 3: DESKTOP APPLICATION DEVELOPMENT
+PyQt6-based desktop application development encompassed:
+- Main window design with tabbed interface layout
+- Teacher management module (add, edit, delete, view profiles)
+- Schedule viewer with calendar and list representations
+- Finance tracking module (payments recording, balance calculations, debt monitoring)
+- Settings configuration interface
+- Database integration and local data persistence
+- User interface refinement based on usability testing
+
+PHASE 4: WEB APPLICATION DEVELOPMENT
+Flask-based web portal implementation included:
+- RESTful API endpoint design for data access and manipulation
+- Authentication system for administrators and teachers
+- Administrative dashboard with statistics visualization
+- Teacher portal for schedule viewing and class booking
+- Responsive interface design for mobile browser access
+- Session management and security implementation
+- Integration testing with desktop application ensuring data consistency
+
+PHASE 5: TELEGRAM BOT INTEGRATION
+Messaging platform integration involved:
+- Telegram Bot API integration using python-telegram-bot library
+- Command handler implementation (/start, /book, /balance, /schedule)
+- Natural language processing integration with Google Gemini AI
+- Context-aware conversation management for multi-turn dialogues
+- Kurdish language support for commands and responses
+- Notification delivery through Telegram messaging
+- Bot testing with multiple concurrent users
+
+PHASE 6: REAL-TIME SYNCHRONIZATION
+WebSocket protocol implementation for live updates:
+- WebSocket server development managing persistent client connections
+- Event broadcasting architecture for data change notifications
+- JavaScript client for web browser real-time updates
+- PyQt6 WebSocket client for desktop application synchronization
+- Connection resilience with automatic reconnection logic
+- Cross-platform synchronization testing ensuring consistency
+
+PHASE 7: NOTIFICATION SYSTEM ENHANCEMENT
+Multi-channel notification architecture:
+- Universal notification service coordinating multiple channels
+- Email delivery system with HTML template formatting
+- Telegram notification integration with bot messaging
+- Web-based notification queue with read/unread status
+- Automated debt reminder service with configurable scheduling
+- Notification delivery reliability testing and error handling
+
+PHASE 8: TESTING, REFINEMENT, AND DEPLOYMENT
+Quality assurance and production preparation:
+- Functional testing of all features across platforms
+- Integration testing verifying cross-platform data consistency
+- Security testing including authentication, authorization, injection prevention
+- Performance testing under simulated load conditions
+- User acceptance testing with actual teachers and administrators
+- Bug fixing and usability refinement
+- Documentation completion (user guides, API documentation, deployment guides)
+- Production deployment and monitoring setup
+
+2.1.2 Iterative Development Practices
+
+Each development phase incorporated iterative refinement:
+
+Short development cycles: Features developed in 1-2 week sprints enabling rapid
+prototyping and feedback collection rather than extended development periods
+before stakeholder review.
+
+Continuous integration: Regular integration of component changes into unified
+system preventing integration conflicts and enabling early detection of
+compatibility issues between desktop, web, and bot components.
+
+Incremental feature delivery: Core functionality implemented first (basic
+scheduling, simple payment recording) with progressive enhancement (conflict
+detection, automated reminders, AI integration) added in subsequent iterations.
+
+Stakeholder feedback incorporation: Regular demonstrations to administrators and
+teachers enabling requirement clarification, priority adjustment, and user
+experience optimization based on actual usage patterns.
+
+Refactoring and code improvement: Periodic code review and refactoring improving
+code quality, maintainability, and performance without changing external behavior.
+
+2.1.3 Design Principles
+
+Several software engineering principles guided architectural decisions:
+
+Separation of concerns: Distinct modules handling specific responsibilities
+(database access, business logic, user interfaces, external integrations) improving
+modularity and testability.
+
+Don't Repeat Yourself (DRY): Shared functionality centralized in reusable services
+and utilities rather than duplicating logic across components.
+
+Single Responsibility Principle: Classes and functions focused on single,
+well-defined purposes enhancing code clarity and maintainability.
+
+Open/Closed Principle: System designed for extension (adding new notification
+channels, payment methods) without requiring modification of existing stable code.
+
+Interface abstraction: Database access abstracted through DBManager class,
+notification delivery abstracted through NotificationService, enabling
+implementation changes without affecting dependent code.
+
+2.1.4 Version Control and Collaboration
+
+Git distributed version control system managed source code:
+- Feature branching: Separate branches for new features enabling isolated
+  development without affecting stable codebase
+- Commit conventions: Descriptive commit messages documenting changes
+- Merge strategies: Code review before merging feature branches into main branch
+- Version tagging: Release versions tagged for deployment tracking
+- Repository backup: Remote repository hosting ensuring code preservation
+
+
+2.2 PROGRAMMING LANGUAGES USED
+─────────────────────────────────────────────────────────────────────────────
+
+The Kurdistan Studio Management System employs multiple programming languages,
+each selected for specific technical requirements and platform compatibility.
+
+2.2.1 Python (Primary Language)
+
+Python 3.10+ serves as the primary development language for backend services,
+desktop application, and bot integration. Language selection rationale includes:
+
+TECHNICAL ADVANTAGES:
+- Rich ecosystem: Extensive standard library and third-party packages for web
+  development (Flask), GUI creation (PyQt6), database access (sqlite3), PDF
+  generation (reportlab), email handling (aiosmtplib), cryptography (bcrypt)
+
+- Cross-platform compatibility: Python applications execute on Windows, macOS,
+  and Linux without platform-specific code modifications
+
+- Rapid development: High-level abstractions, dynamic typing, and expressive
+  syntax accelerate development compared to lower-level compiled languages
+
+- Strong community support: Extensive documentation, tutorials, and community
+  resources facilitating problem-solving and learning
+
+- Readable syntax: Python's clean, English-like syntax enhances code
+  maintainability and collaboration
+
+PYTHON USAGE IN SYSTEM COMPONENTS:
+- Desktop application: PyQt6 GUI framework with Python application logic
+- Web server: Flask web framework routing and request handling
+- Telegram bot: python-telegram-bot library integration
+- Database operations: sqlite3 module for SQL execution
+- AI integration: google-generativeai SDK for natural language processing
+- Email services: aiosmtplib for SMTP email delivery
+- WebSocket server: websockets library for real-time communication
+- Business logic: All service layer implementations (finance calculations,
+  scheduling algorithms, notification orchestration)
+
+PYTHON VERSION REQUIREMENTS:
+- Minimum Python 3.10 for modern language features including structural pattern
+  matching, improved type annotations, and performance optimizations
+- Compatibility with PyQt6 and async/await syntax for asynchronous operations
+
+2.2.2 JavaScript
+
+JavaScript (ECMAScript 2015+) implements client-side web functionality:
+
+WEB APPLICATION INTERACTIVITY:
+- Asynchronous HTTP requests: Fetch API for AJAX communication with Flask backend
+  without full page reloads
+- DOM manipulation: Dynamic content updates, form validation, user interface state
+  management
+- Event handling: Click handlers, form submissions, keyboard interactions
+- WebSocket client: Real-time connection management for live data synchronization
+
+SPECIFIC JAVASCRIPT IMPLEMENTATIONS:
+- websocket_client.js: WebSocket connection establishment, message handling,
+  automatic reconnection, event-based UI updates
+- Dashboard interactivity: Chart rendering using Chart.js, statistics updates,
+  notification panel toggling
+- Form handling: Class booking form validation and submission, payment recording,
+  teacher management forms
+- AI chat interface: Message sending, conversation history display, typing
+  indicators
+
+JAVASCRIPT FEATURES UTILIZED:
+- Async/await: Simplifying asynchronous code for API requests and promise handling
+- Arrow functions: Concise function syntax for callbacks and event handlers
+- Template literals: String interpolation for dynamic HTML generation
+- Destructuring: Extracting values from objects and arrays
+- Spread operator: Array and object manipulation
+- ES6 modules: Code organization (though primarily using inline scripts for
+  deployment simplicity)
+
+2.2.3 HTML5
+
+HyperText Markup Language 5 structures web application interfaces:
+
+SEMANTIC HTML:
+- Semantic elements: <nav>, <section>, <article>, <footer> providing meaningful
+  structure
+- Form elements: <input>, <select>, <textarea>, <button> with appropriate types
+  (date, time, number, email)
+- Accessibility attributes: ARIA labels, semantic tags, form labels improving
+  screen reader compatibility
+
+HTML TEMPLATES:
+- admin_dashboard.html: Administrative interface with statistics cards, charts,
+  teacher management, settings configuration
+- dashboard.html: Teacher portal with booking form, upcoming classes table,
+  balance display
+- login.html: Authentication pages for administrators and teachers
+- Jinja2 templating: Dynamic content rendering with {{ variable }}, {% for %},
+  {% if %} constructs
+
+2.2.4 CSS3
+
+Cascading Style Sheets Level 3 provides visual styling:
+
+MODERN CSS FEATURES:
+- Flexbox layout: Flexible container layouts adapting to content size
+- CSS Grid: Two-dimensional layout system for complex interface arrangements
+- Gradients: Linear gradients creating background color transitions
+- Transforms and transitions: Smooth animations for interactive elements
+- Media queries: Responsive design breakpoints adapting to screen sizes
+- Custom properties: CSS variables for maintainable color schemes and spacing
+
+STYLING FRAMEWORKS:
+- Tailwind CSS: Utility-first CSS framework enabling rapid interface development
+  with classes like "bg-purple-500", "rounded-xl", "shadow-lg"
+- Custom styles: Glass-morphism effects, Kurdish right-to-left text support,
+  specific animation implementations
+
+CSS TECHNIQUES:
+- Backdrop-filter: Blur effects for glass-morphism design
+- @keyframes: Custom animations for gradient backgrounds, loading indicators
+- Pseudo-classes: :hover, :focus, :active states for interactive feedback
+- RTL support: dir="rtl" attribute with appropriate text-align and margin
+  adjustments for Kurdish language
+
+2.2.5 SQL
+
+Structured Query Language manages database operations:
+
+SQL DIALECT:
+- SQLite SQL: Standard SQL with SQLite-specific features including AUTOINCREMENT,
+  DEFAULT CURRENT_TIMESTAMP, PRAGMA commands
+
+SQL OPERATIONS:
+- Data Definition Language (DDL): CREATE TABLE, CREATE INDEX, ALTER TABLE for
+  schema management
+- Data Manipulation Language (DML): INSERT, UPDATE, DELETE for data modifications
+- Data Query Language (DQL): SELECT with WHERE, JOIN, GROUP BY, ORDER BY for
+  data retrieval
+- Transaction Control: BEGIN, COMMIT, ROLLBACK for atomicity
+- Constraints: PRIMARY KEY, FOREIGN KEY, UNIQUE, NOT NULL ensuring data integrity
+
+PARAMETERIZED QUERIES:
+All SQL queries use parameterized statements preventing SQL injection:
+```python
+cursor.execute("SELECT * FROM teachers WHERE id = ?", (teacher_id,))
+```
+Question mark placeholders separate SQL structure from data values, preventing
+malicious input from altering query semantics.
+
+
+2.3 FRAMEWORKS USED
+─────────────────────────────────────────────────────────────────────────────
+
+The system integrates numerous frameworks and libraries providing specialized
+functionality. Each framework selection considered maturity, documentation quality,
+community support, license compatibility, and technical requirements.
+
+2.3.1 PyQt6 (Desktop GUI Framework)
+
+VERSION: PyQt6 >= 6.6.0
+
+DESCRIPTION:
+PyQt6 constitutes comprehensive Python bindings for Qt 6 application framework,
+enabling cross-platform desktop application development with native-looking user
+interfaces on Windows, macOS, and Linux.
+
+KEY FEATURES UTILIZED:
+- QMainWindow: Application main window with menu bar, status bar, central widget
+- QTabWidget: Tabbed interface organizing six major sections (Dashboard, Teachers,
+  Schedule, Finance, Telegram, Notifications)
+- QTableView/QTableWidget: Tabular data display for teachers, classes, payments
+  with sorting and selection
+- QCharts: Statistical data visualization (revenue charts, debt distribution)
+- QDialog: Modal dialogs for data entry (add teacher, book class, record payment)
+- Layouts: QVBoxLayout, QHBoxLayout, QGridLayout for responsive component
+  positioning
+- Signal-slot mechanism: Event-driven communication between interface components
+- QThread: Background threading for WebSocket client without UI freezing
+- Styling: QSS (Qt Style Sheets) applying CSS-like styling to widgets
+
+ADVANTAGES:
+- Native performance and appearance on each operating system
+- Comprehensive widget library reducing custom component development
+- Excellent documentation and extensive community resources
+- Professional, polished user interfaces without web technologies
+
+LIMITATIONS:
+- Larger deployment size compared to web applications (Python + PyQt6 runtime)
+- Steeper learning curve than web frameworks
+- Platform-specific packaging requirements for distribution
+
+2.3.2 Flask (Web Framework)
+
+VERSION: Flask >= 3.0.0
+
+DESCRIPTION:
+Flask represents a lightweight WSGI web application framework for Python,
+providing routing, request handling, templating, and session management without
+imposing specific project structure or components.
+
+KEY FEATURES UTILIZED:
+- Routing: @app.route() decorators mapping URL patterns to view functions
+- Request handling: Request object accessing form data, JSON payloads, query
+  parameters, cookies
+- Response generation: render_template() for HTML responses, jsonify() for JSON
+  APIs
+- Session management: flask.session for user authentication state persistence
+- Static file serving: Automatic CSS, JavaScript, image serving from /static
+- Template rendering: Jinja2 integration for dynamic HTML generation
+- Blueprints: Modular application organization (though current implementation uses
+  single application instance)
+- Development server: Built-in development server for testing
+- Production deployment: Integration with Waitress WSGI server for production
+
+FLASK EXTENSIONS AND INTEGRATIONS:
+- Jinja2: Template engine with inheritance, variables, filters, control structures
+- Werkzeug: WSGI utility library underlying Flask routing and request handling
+- Click: Command-line interface creation for management commands
+
+API ENDPOINTS IMPLEMENTED:
+- Authentication: /login, /admin/login, /logout
+- Teacher management: /admin/api/add-teacher, /admin/api/update-teacher,
+  /admin/api/delete-teacher, /admin/api/get-teachers
+- Class operations: /book, /admin/api/add-class, /admin/api/get-classes
+- Payment operations: /admin/api/add-payment
+- Statistics: /admin/api/stats, /admin/api/get-debts
+- Settings: /admin/api/get-settings, /admin/api/update-settings
+- Notifications: /api/notifications, /api/notifications/mark_read
+- AI chat: /api/chat
+
+2.3.3 python-telegram-bot (Telegram Bot Framework)
+
+VERSION: python-telegram-bot >= 20.7
+
+DESCRIPTION:
+Python-telegram-bot provides comprehensive Telegram Bot API wrapper enabling bot
+development with message handling, command processing, inline keyboards, and
+webhook support.
+
+KEY FEATURES UTILIZED:
+- Application builder: ApplicationBuilder for bot initialization and configuration
+- Command handlers: CommandHandler for /start, /book, /balance, /schedule commands
+- Message handlers: MessageHandler for natural language text processing
+- Conversation handler: Multi-step conversation flows for interactive booking
+- Inline keyboards: InlineKeyboardMarkup for button-based interactions
+- Context management: Conversation context preservation across messages
+- Async/await support: Asynchronous message handling for concurrent user
+  interactions
+- Webhook mode: Production deployment using webhooks rather than polling for
+  efficiency
+
+TELEGRAM BOT CAPABILITIES:
+- Teacher authentication: Linking Telegram accounts to teacher profiles
+- Class booking: Interactive booking process collecting date, start time, end time
+- Schedule queries: Natural language questions about upcoming classes
+- Balance inquiries: Checking earned fees, payments received, outstanding debts
+- Notifications: Receiving booking confirmations, payment receipts, debt reminders
+- AI conversations: Natural language interaction in Kurdish with contextual
+  understanding
+
+2.3.4 google-generativeai (AI SDK)
+
+VERSION: google-generativeai >= 0.3.0
+
+DESCRIPTION:
+Google's official Python SDK for Gemini generative AI models providing natural
+language understanding, text generation, and multimodal capabilities.
+
+INTEGRATION DETAILS:
+- Model: gemini-1.5-flash for fast, cost-effective responses suitable for
+  conversational interactions
+- API authentication: API key-based authentication through environment variables
+- Content generation: generate_content() method for text generation from prompts
+- Safety settings: Configurable content filtering for harmful content categories
+- Context management: Conversation history included in prompts for multi-turn
+  dialogue understanding
+
+AI USE CASES:
+- Natural language understanding: Parsing Kurdish language queries about schedules,
+  balances, bookings
+- Intent recognition: Identifying user intentions (booking request, information
+  query, greeting, complaint)
+- Response generation: Producing contextually appropriate Kurdish language responses
+- Context awareness: Maintaining conversation flow across multiple messages
+- Fallback handling: Providing helpful responses when queries fall outside system
+  knowledge
+
+PROMPT ENGINEERING:
+System prompts establish AI behavior and knowledge:
+```
+You are a helpful assistant for Kurdistan Studio, an educational institution.
+Teachers interact with you in Kurdish (Kurmanji dialect). You help them with:
+- Checking their class schedules
+- Viewing their financial balances
+- Booking new classes
+- Getting information about the studio
+
+Always respond in Kurdish with a friendly, professional tone.
+```
+
+2.3.5 websockets (WebSocket Library)
+
+VERSION: websockets >= 12.0
+
+DESCRIPTION:
+Websockets provides async/await-based WebSocket server and client implementation
+for Python, offering simple API for persistent bidirectional communication.
+
+SERVER IMPLEMENTATION:
+- Server creation: websockets.serve() establishing WebSocket server on port 5001
+- Connection handling: Async context manager managing client connections
+- Message receiving: Async iteration over incoming messages
+- Broadcasting: Sending messages to all connected clients simultaneously
+- Connection tracking: Maintaining set of active client connections
+
+CLIENT IMPLEMENTATION:
+- Desktop client: PyQt6 QThread running asyncio event loop with WebSocket
+  connection
+- Web client: JavaScript WebSocket API in browsers
+- Automatic reconnection: Exponential backoff retry logic for connection failures
+- Heartbeat/ping-pong: Connection health monitoring detecting disconnections
+
+WEBSOCKET EVENTS:
+- connection_established: Initial handshake confirmation
+- full_sync: Complete data synchronization on connection
+- teacher_added/updated/deleted: Teacher record modifications
+- class_added/updated/cancelled: Class schedule changes
+- payment_added: Payment record creation
+- settings_updated: Configuration changes
+- stats_updated: Statistics recalculation
+
+2.3.6 bcrypt (Password Hashing)
+
+VERSION: bcrypt >= 4.1.2
+
+DESCRIPTION:
+bcrypt implements Blowfish cipher-based password hashing algorithm designed for
+computationally expensive key derivation resistant to brute force attacks.
+
+SECURITY FEATURES:
+- Adaptive hashing: Configurable work factor (cost parameter) adjusting
+  computational expense as hardware improves
+- Automatic salting: Random salt generation unique for each password
+- Slow by design: Intentionally computationally expensive limiting password
+  guessing rates
+
+PASSWORD OPERATIONS:
+```python
+# Hashing passwords
+password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
+
+# Verifying passwords
+is_valid = bcrypt.checkpw(password.encode('utf-8'), stored_hash.encode('utf-8'))
+```
+
+APPLICATION:
+- Administrator passwords: Bcrypt hashing for admin authentication
+- Teacher PINs: Bcrypt hashing for teacher authentication (4-digit PINs)
+- Default credentials: Creating secure default admin account on first run
+
+2.3.7 ReportLab (PDF Generation)
+
+VERSION: reportlab >= 4.0.7
+
+DESCRIPTION:
+ReportLab provides comprehensive PDF document generation capabilities including
+text layout, graphics, tables, charts, and fonts.
+
+PDF GENERATION FEATURES:
+- Canvas API: Low-level drawing operations for precise layout control
+- Flowables: High-level document elements (paragraphs, tables, images)
+- Styles: Text styling including fonts, sizes, colors, alignment
+- Tables: Structured tabular data with borders, cell styling, spanning
+- Right-to-left support: Kurdish text rendering with proper directionality
+- Font embedding: Unicode font support for Kurdish characters
+
+INVOICE GENERATION:
+- Professional invoice layout with institutional branding
+- Teacher information, invoice number, dates
+- Itemized class listing with dates, durations, fees
+- Total calculations, payment records, outstanding balance
+- Kurdish language labels and formatting
+- PDF file storage with unique filenames
+
+2.3.8 Supporting Libraries
+
+PILLOW (Python Imaging Library)
+VERSION: Pillow >= 10.1.0
+PURPOSE: Image processing for teacher profile photos
+USAGE: Image resizing, format conversion, thumbnail generation
+
+AIOSMTPLIB (Async SMTP)
+VERSION: aiosmtplib >= 3.0.1
+PURPOSE: Asynchronous email delivery via SMTP
+USAGE: HTML email sending for notifications, booking confirmations, debt reminders
+
+PYTHON-DOTENV (Environment Variables)
+VERSION: python-dotenv >= 1.0.0
+PURPOSE: Loading environment variables from .env files
+USAGE: Secure credential management for API keys, passwords, configuration
+
+OPENPYXL (Excel Files)
+VERSION: openpyxl >= 3.1.2
+PURPOSE: Excel spreadsheet reading and writing
+USAGE: Data export functionality for financial reports, teacher lists
+
+SQLALCHEMY (Optional ORM)
+VERSION: sqlalchemy >= 2.0.0
+PURPOSE: Object-relational mapping (currently unused but available for future
+         enhancement)
+
+WAITRESS (Production WSGI Server)
+VERSION: waitress >= 2.1.2
+PURPOSE: Production-ready WSGI server for Flask application deployment
+USAGE: Serving Flask application in production environment with better
+       performance and stability than development server
+
+
+2.4 DATABASE DESIGN
+─────────────────────────────────────────────────────────────────────────────
+
+The Kurdistan Studio Management System employs SQLite relational database for
+data persistence. The database schema consists of nine normalized tables with
+foreign key relationships ensuring referential integrity. This section presents
+the complete database structure as implemented in database/schema.py.
+
+2.4.1 Database Configuration
+
+DATABASE ENGINE: SQLite 3
+DATABASE FILE PATH: studio_management.db (configured in config.py)
+CHARACTER ENCODING: UTF-8 supporting Kurdish and English text
+FOREIGN KEY CONSTRAINTS: Enabled via PRAGMA foreign_keys = ON
+TRANSACTION ISOLATION: SERIALIZABLE (SQLite default)
+
+2.4.2 Table Specifications
+
+TABLE 1: ADMINS
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Stores administrator account information for system access control
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS admins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT NOT NULL,
+    email TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬─────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                 │
+├────────────────┼──────────────┼─────────────────────────────────────────────┤
+│ id             │ INTEGER      │ Primary key, auto-incrementing identifier   │
+│ username       │ TEXT         │ Unique login username (e.g., "admin")       │
+│ password_hash  │ TEXT         │ Bcrypt hashed password                      │
+│ name           │ TEXT         │ Full name (supports Kurdish characters)     │
+│ email          │ TEXT         │ Contact email address (optional)            │
+│ created_at     │ TIMESTAMP    │ Account creation timestamp                  │
+└────────────────┴──────────────┴─────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id (unique identifier)
+- UNIQUE: username (prevents duplicate usernames)
+- NOT NULL: username, password_hash, name (required fields)
+
+DEFAULT DATA:
+On initial database creation, default administrator account created:
+- Username: admin
+- Password: admin123 (bcrypt hashed)
+- Name: بەڕێوەبەری گشتی (General Administrator in Kurdish)
+- Email: admin@kurdistanstudio.co
+
+INDEXES: None (table size typically < 10 records)
+
+
+TABLE 2: TEACHERS
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Stores teacher profile information, credentials, and preferences
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS teachers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT UNIQUE,
+    email TEXT,
+    subject TEXT,
+    photo_path TEXT,
+    hourly_rate INTEGER NOT NULL DEFAULT 25000,
+    pin_hash TEXT NOT NULL,
+    telegram_chat_id INTEGER,
+    telegram_username TEXT,
+    can_change_email INTEGER DEFAULT 0,
+    can_change_password INTEGER DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────────┬──────────────┬────────────────────────────────────────┐
+│ Column             │ Data Type    │ Description                            │
+├────────────────────┼──────────────┼────────────────────────────────────────┤
+│ id                 │ INTEGER      │ Primary key, auto-incrementing ID      │
+│ name               │ TEXT         │ Teacher full name (Kurdish/English)    │
+│ phone              │ TEXT         │ Unique phone number                    │
+│ email              │ TEXT         │ Email address (optional)               │
+│ subject            │ TEXT         │ Teaching subject/specialty             │
+│ photo_path         │ TEXT         │ Profile photo file path                │
+│ hourly_rate        │ INTEGER      │ Payment rate per hour (IQD)            │
+│ pin_hash           │ TEXT         │ Bcrypt hashed 4-digit PIN              │
+│ telegram_chat_id   │ INTEGER      │ Telegram account chat ID               │
+│ telegram_username  │ TEXT         │ Telegram username                      │
+│ can_change_email   │ INTEGER      │ Permission flag (0/1 boolean)          │
+│ can_change_password│ INTEGER      │ Permission flag (0/1 boolean)          │
+│ created_at         │ TIMESTAMP    │ Record creation timestamp              │
+│ updated_at         │ TIMESTAMP    │ Last modification timestamp            │
+└────────────────────┴──────────────┴────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- UNIQUE: phone (prevents duplicate phone numbers)
+- NOT NULL: name, hourly_rate, pin_hash
+- DEFAULT: hourly_rate = 25000 IQD, can_change_email = 0, can_change_password = 0
+
+INDEXES:
+- idx_classes_teacher: ON teacher_id (for JOIN operations with classes table)
+
+BUSINESS RULES:
+- Hourly rate stored in Iraqi Dinar (IQD) as integer (no fractional currency)
+- PIN authentication for teacher login (4-digit numeric PIN hashed with bcrypt)
+- Telegram integration optional (telegram_chat_id NULL until bot linked)
+- Permission flags control whether teachers can modify their own credentials
+
+
+TABLE 3: CLASSES
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Records scheduled and completed teaching sessions
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS classes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    duration_hours REAL NOT NULL,
+    fee INTEGER NOT NULL,
+    status TEXT DEFAULT 'scheduled',
+    notes TEXT,
+    booked_by TEXT DEFAULT 'teacher',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id)
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                │
+├────────────────┼──────────────┼────────────────────────────────────────────┤
+│ id             │ INTEGER      │ Primary key, auto-incrementing ID          │
+│ teacher_id     │ INTEGER      │ Foreign key referencing teachers.id        │
+│ date           │ TEXT         │ Class date (YYYY-MM-DD format)             │
+│ start_time     │ TEXT         │ Class start time (HH:MM format)            │
+│ end_time       │ TEXT         │ Class end time (HH:MM format)              │
+│ duration_hours │ REAL         │ Calculated duration in decimal hours       │
+│ fee            │ INTEGER      │ Class fee (duration × hourly_rate) IQD     │
+│ status         │ TEXT         │ Class status (scheduled/completed/cancelled│
+│ notes          │ TEXT         │ Optional notes or comments                 │
+│ booked_by      │ TEXT         │ Booking source (teacher/admin/telegram/ai) │
+│ created_at     │ TIMESTAMP    │ Booking timestamp                          │
+└────────────────┴──────────────┴────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- FOREIGN KEY: teacher_id REFERENCES teachers(id)
+- NOT NULL: teacher_id, date, start_time, end_time, duration_hours, fee
+- DEFAULT: status = 'scheduled', booked_by = 'teacher'
+
+INDEXES:
+- idx_classes_date: ON date (optimizes date-based queries)
+- idx_classes_teacher: ON teacher_id (optimizes teacher-specific queries)
+- idx_classes_date_time: ON (date, start_time, end_time) for conflict detection
+
+BUSINESS RULES:
+- Date format: ISO 8601 (YYYY-MM-DD) for consistent sorting and filtering
+- Time format: 24-hour HH:MM format
+- Duration calculation: (end_time - start_time) converted to decimal hours
+- Fee calculation: duration_hours × teacher.hourly_rate
+- Status values: 'scheduled' (upcoming), 'completed' (finished), 'cancelled'
+- Conflict detection: Prevents overlapping (date, start_time, end_time) across
+  all teachers globally
+- Business hours: Bookings restricted to 08:00-20:00 (8 AM - 8 PM)
+
+
+TABLE 4: PAYMENTS
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Records payment transactions from teachers
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    payment_date TEXT NOT NULL,
+    payment_method TEXT,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id)
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                │
+├────────────────┼──────────────┼────────────────────────────────────────────┤
+│ id             │ INTEGER      │ Primary key, auto-incrementing ID          │
+│ teacher_id     │ INTEGER      │ Foreign key referencing teachers.id        │
+│ amount         │ INTEGER      │ Payment amount in IQD                      │
+│ payment_date   │ TEXT         │ Payment date (YYYY-MM-DD)                  │
+│ payment_method │ TEXT         │ Payment method (cash/bank/mobile)          │
+│ notes          │ TEXT         │ Optional payment notes                     │
+│ created_at     │ TIMESTAMP    │ Record creation timestamp                  │
+└────────────────┴──────────────┴────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- FOREIGN KEY: teacher_id REFERENCES teachers(id)
+- NOT NULL: teacher_id, amount, payment_date
+
+INDEXES:
+- idx_payments_teacher: ON teacher_id (optimizes teacher balance calculations)
+
+BUSINESS RULES:
+- Amount stored as integer (Iraqi Dinar has no fractional units in practice)
+- Payment methods: 'cash' (physical currency), 'bank' (bank transfer), 'mobile'
+  (mobile payment apps)
+- Balance calculation: SUM(payments.amount) - SUM(classes.fee) for each teacher
+
+
+TABLE 5: INVOICES
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Stores invoice metadata for PDF document generation
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL,
+    invoice_number TEXT UNIQUE NOT NULL,
+    issue_date TEXT NOT NULL,
+    due_date TEXT,
+    total_amount INTEGER NOT NULL,
+    status TEXT DEFAULT 'unpaid',
+    pdf_path TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id)
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                │
+├────────────────┼──────────────┼────────────────────────────────────────────┤
+│ id             │ INTEGER      │ Primary key, auto-incrementing ID          │
+│ teacher_id     │ INTEGER      │ Foreign key referencing teachers.id        │
+│ invoice_number │ TEXT         │ Unique invoice identifier (e.g., INV-001)  │
+│ issue_date     │ TEXT         │ Invoice generation date (YYYY-MM-DD)       │
+│ due_date       │ TEXT         │ Payment deadline date (optional)           │
+│ total_amount   │ INTEGER      │ Total invoice amount in IQD                │
+│ status         │ TEXT         │ Payment status (unpaid/paid/partial)       │
+│ pdf_path       │ TEXT         │ Generated PDF file path                    │
+│ created_at     │ TIMESTAMP    │ Record creation timestamp                  │
+└────────────────┴──────────────┴────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- FOREIGN KEY: teacher_id REFERENCES teachers(id)
+- UNIQUE: invoice_number (prevents duplicate invoice numbers)
+- NOT NULL: teacher_id, invoice_number, issue_date, total_amount
+- DEFAULT: status = 'unpaid'
+
+BUSINESS RULES:
+- Invoice number format: INV-YYYYMMDD-XXXXX (date + sequence)
+- Total amount calculated from associated class fees
+- Status transitions: unpaid → partial (partial payment) → paid (full payment)
+- PDF generation: ReportLab creates PDF stored at pdf_path location
+
+
+TABLE 6: SETTINGS
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Stores system configuration parameters as key-value pairs
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    category TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                │
+├────────────────┼──────────────┼────────────────────────────────────────────┤
+│ key            │ TEXT         │ Setting identifier (primary key)           │
+│ value          │ TEXT         │ Setting value (stored as text)             │
+│ category       │ TEXT         │ Setting grouping (reminders/email/general) │
+│ updated_at     │ TIMESTAMP    │ Last modification timestamp                │
+└────────────────┴──────────────┴────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: key (unique setting identifiers)
+- NOT NULL: key, value
+
+DEFAULT SETTINGS:
+┌──────────────────────────┬────────────┬──────────────────────────────────┐
+│ Key                      │ Value      │ Description                      │
+├──────────────────────────┼────────────┼──────────────────────────────────┤
+│ debt_threshold           │ 30000      │ Debt amount triggering reminders │
+│ reminder_interval_days   │ 7          │ Days between debt reminders      │
+│ reminder_enabled         │ 1          │ Enable/disable auto reminders    │
+└──────────────────────────┴────────────┴──────────────────────────────────┘
+
+BUSINESS RULES:
+- Key-value architecture enables flexible configuration without schema changes
+- Values stored as text, requiring type conversion in application code
+- Categories organize related settings (reminders, email, telegram, general)
+- Updated_at tracks configuration change history
+
+
+TABLE 7: NOTIFICATION_QUEUE
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Manages notification delivery across multiple channels (web, email, Telegram)
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS notification_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient_id INTEGER NOT NULL,
+    recipient_type TEXT DEFAULT 'teacher',
+    channel TEXT NOT NULL,
+    message TEXT NOT NULL,
+    message_type TEXT DEFAULT 'info',
+    status TEXT DEFAULT 'pending',
+    attempts INTEGER DEFAULT 0,
+    scheduled_at TIMESTAMP,
+    sent_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    metadata TEXT
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌────────────────┬──────────────┬────────────────────────────────────────────┐
+│ Column         │ Data Type    │ Description                                │
+├────────────────┼──────────────┼────────────────────────────────────────────┤
+│ id             │ INTEGER      │ Primary key, auto-incrementing ID          │
+│ recipient_id   │ INTEGER      │ Teacher or admin ID (depends on type)      │
+│ recipient_type │ TEXT         │ Recipient category (teacher/admin)         │
+│ channel        │ TEXT         │ Delivery channel (web/email/telegram)      │
+│ message        │ TEXT         │ Notification message content               │
+│ message_type   │ TEXT         │ Message severity (info/success/warning/    │
+│                │              │ error)                                     │
+│ status         │ TEXT         │ Delivery status (pending/sent/failed/read) │
+│ attempts       │ INTEGER      │ Delivery attempt count                     │
+│ scheduled_at   │ TIMESTAMP    │ Scheduled delivery time (optional)         │
+│ sent_at        │ TIMESTAMP    │ Actual delivery timestamp                  │
+│ created_at     │ TIMESTAMP    │ Notification creation timestamp            │
+│ metadata       │ TEXT         │ JSON metadata (delivery details, errors)   │
+└────────────────┴──────────────┴────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- NOT NULL: recipient_id, channel, message
+- DEFAULT: recipient_type = 'teacher', message_type = 'info', status = 'pending',
+  attempts = 0
+
+INDEXES:
+- idx_notifications_status: ON status (optimizes pending notification queries)
+- idx_notifications_recipient: ON recipient_id (optimizes user-specific queries)
+
+BUSINESS RULES:
+- Channel values: 'web' (in-app notifications), 'email' (SMTP email), 'telegram'
+  (Telegram bot messages)
+- Status workflow: pending → sent → read (for web) or pending → failed (on error)
+- Retry logic: Automatic retry for failed deliveries up to maximum attempts
+- Metadata JSON: Stores error messages, delivery receipts, channel-specific details
+
+
+TABLE 8: DEBT_REMINDER_LOG
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Audit log tracking automated debt reminder notifications
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS debt_reminder_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL,
+    debt_amount INTEGER NOT NULL,
+    reminder_sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    channels TEXT NOT NULL,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id)
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌──────────────────┬──────────────┬──────────────────────────────────────────┐
+│ Column           │ Data Type    │ Description                              │
+├──────────────────┼──────────────┼──────────────────────────────────────────┤
+│ id               │ INTEGER      │ Primary key, auto-incrementing ID        │
+│ teacher_id       │ INTEGER      │ Foreign key referencing teachers.id      │
+│ debt_amount      │ INTEGER      │ Debt amount at reminder time (IQD)       │
+│ reminder_sent_at │ TIMESTAMP    │ Reminder dispatch timestamp              │
+│ channels         │ TEXT         │ Comma-separated delivery channels        │
+└──────────────────┴──────────────┴──────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- FOREIGN KEY: teacher_id REFERENCES teachers(id)
+- NOT NULL: teacher_id, debt_amount, channels
+- DEFAULT: reminder_sent_at = CURRENT_TIMESTAMP
+
+INDEXES:
+- idx_debt_reminders: ON teacher_id (optimizes reminder history queries)
+
+BUSINESS RULES:
+- Immutable audit log: Records never updated or deleted
+- Channels format: "web,email,telegram" (comma-separated list)
+- Reminder frequency: Controlled by settings.reminder_interval_days
+- Debt threshold: Only teachers exceeding settings.debt_threshold receive reminders
+
+
+TABLE 9: CHAT_MESSAGES
+─────────────────────────────────────────────────────────────────────────────
+PURPOSE: Stores conversation history for AI-powered chat interactions
+
+SQL SCHEMA:
+```sql
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL,
+    sender_type TEXT NOT NULL,
+    message_type TEXT NOT NULL,
+    content TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+COLUMN SPECIFICATIONS:
+┌──────────────┬──────────────┬────────────────────────────────────────────────┐
+│ Column       │ Data Type    │ Description                                    │
+├──────────────┼──────────────┼────────────────────────────────────────────────┤
+│ id           │ INTEGER      │ Primary key, auto-incrementing ID              │
+│ chat_id      │ INTEGER      │ Telegram chat ID or teacher ID                 │
+│ sender_type  │ TEXT         │ Message sender (admin/user/ai)                 │
+│ message_type │ TEXT         │ Content type (text/image/voice)                │
+│ content      │ TEXT         │ Message text or file path for media            │
+│ created_at   │ TIMESTAMP    │ Message timestamp                              │
+└──────────────┴──────────────┴────────────────────────────────────────────────┘
+
+CONSTRAINTS:
+- PRIMARY KEY: id
+- NOT NULL: chat_id, sender_type, message_type
+
+BUSINESS RULES:
+- Sender types: 'admin' (system/administrator), 'user' (teacher), 'ai' (AI assistant)
+- Message types: 'text' (text messages), 'image' (photos), 'voice' (audio)
+- Context window: Recent messages (last 6) included in AI prompts for context
+- Retention: Old messages archived periodically to manage database size
+
+2.4.3 Entity-Relationship Diagram Description
+
+RELATIONSHIPS:
+┌──────────────────────────────────────────────────────────────────────────┐
+│ teachers (1) ←→ (N) classes       [One teacher has many classes]        │
+│ teachers (1) ←→ (N) payments      [One teacher has many payments]       │
+│ teachers (1) ←→ (N) invoices      [One teacher has many invoices]       │
+│ teachers (1) ←→ (N) debt_reminder_log [One teacher has many reminders]  │
+└──────────────────────────────────────────────────────────────────────────┘
+
+CARDINALITY CONSTRAINTS:
+- Each class must belong to exactly one teacher (mandatory relationship)
+- Each payment must belong to exactly one teacher (mandatory relationship)
+- Each invoice must belong to exactly one teacher (mandatory relationship)
+- Teachers may exist without classes, payments, or invoices (optional relationships)
+
+REFERENTIAL INTEGRITY:
+- CASCADE: Deleting a teacher cascades to delete all associated records (classes,
+  payments, invoices, reminders) - currently not implemented for safety
+- RESTRICT: Deletion prevented if related records exist - current implementation
+  requires manual cleanup before teacher deletion
+
+
+2.5 SYSTEM ARCHITECTURE
+─────────────────────────────────────────────────────────────────────────────
+
+The Kurdistan Studio Management System implements a multi-layered, multi-platform
+architecture integrating desktop, web, and messaging interfaces through shared
+services and centralized data storage.
+
+2.5.1 High-Level Architecture
+
+The system follows a distributed client-server architecture with three client
+platforms accessing shared backend services:
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        CLIENT PLATFORMS                                   │
+├──────────────────┬──────────────────┬──────────────────┐                 │
+│  PyQt6 Desktop   │  Flask Web App   │  Telegram Bot    │                 │
+│  Application     │  (Browser-based) │  Integration     │                 │
+└────────┬─────────┴────────┬─────────┴────────┬─────────┘                 │
+         │                  │                  │                            │
+         └──────────────────┼──────────────────┘                            │
+                            ▼                                               │
+┌──────────────────────────────────────────────────────────────────────────┐
+│                       SERVICE LAYER                                       │
+├──────────────────────────────────────────────────────────────────────────┤
+│  NotificationService │ FinanceService │ SchedulerService │ AIService     │
+│  EmailService        │ InvoiceService │ WebSocketService │ ReminderService│
+└──────────────────────────────────────────────────────────────────────────┘
+                            ▼                                               │
+┌──────────────────────────────────────────────────────────────────────────┐
+│                    DATA ACCESS LAYER                                      │
+├──────────────────────────────────────────────────────────────────────────┤
+│                       DBManager Class                                     │
+│            (Database abstraction and CRUD operations)                     │
+└──────────────────────────────────────────────────────────────────────────┘
+                            ▼                                               │
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        DATA LAYER                                         │
+├──────────────────────────────────────────────────────────────────────────┤
+│              SQLite Database (studio_management.db)                       │
+│   Tables: admins, teachers, classes, payments, invoices, settings,       │
+│           notification_queue, debt_reminder_log, chat_messages            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+2.5.2 Component Architecture
+
+DESKTOP APPLICATION (PyQt6):
+- Main Window: Application entry point with tabbed interface
+- Tab Components:
+  * Dashboard Tab: Statistics, charts, key performance indicators
+  * Teachers Tab: Teacher management (add, edit, delete, view)
+  * Schedule Tab: Calendar view, class listing, booking interface
+  * Finance Tab: Payment recording, balance tracking, invoice generation
+  * Telegram Tab: Chat interface, bot status monitoring
+  * Notifications Tab: In-app notification center
+- Dialog Components:
+  * Teacher Dialog: Add/edit teacher profiles
+  * Class Dialog: Book/edit classes
+  * Payment Dialog: Record payments
+  * Settings Dialog: Configure system parameters
+- WebSocket Client: Real-time synchronization with server
+- Database Manager: Local database access
+
+WEB APPLICATION (Flask):
+- Flask Application: Main web server instance
+- Route Handlers:
+  * Authentication routes: Login, logout, session management
+  * Admin routes: Dashboard, teacher management, statistics
+  * Teacher routes: Portal, booking, schedule viewing
+  * API routes: RESTful endpoints for AJAX requests
+- Template Engine: Jinja2 templates rendering HTML
+- Static Files: CSS, JavaScript, images
+- Session Management: Cookie-based authentication
+- WebSocket Integration: Real-time browser updates
+
+TELEGRAM BOT:
+- Bot Application: python-telegram-bot framework integration
+- Command Handlers:
+  * /start: Initial bot setup and teacher authentication
+  * /book: Interactive class booking workflow
+  * /balance: Query current financial balance
+  * /schedule: View upcoming classes
+- Message Handler: Natural language processing with AI
+- Context Manager: Conversation state preservation
+- Notification Receiver: Incoming notification display
+
+SERVICE LAYER:
+- NotificationService: Multi-channel notification orchestration
+- EmailService: SMTP email delivery with HTML templates
+- FinanceService: Balance calculations, debt tracking
+- SchedulerService: Conflict detection, availability checking
+- InvoiceService: PDF invoice generation
+- AIService: Google Gemini integration, prompt engineering
+- WebSocketService: Real-time event broadcasting
+- ReminderService: Automated debt reminder scheduling
+
+DATA ACCESS LAYER:
+- DBManager: Database connection management, CRUD operations
+- Query builders: SQL construction with parameterization
+- Transaction management: Commit/rollback handling
+- Connection pooling: Efficient database connection reuse
+
+2.5.3 Communication Flow
+
+CLASS BOOKING SCENARIO (Desktop → Database → WebSocket → All Clients):
+
+1. User Action: Administrator books class in PyQt6 desktop application
+2. Validation: Desktop app validates input (date, times, teacher selection)
+3. Conflict Check: SchedulerService.check_conflicts() queries database for
+   overlapping classes
+4. Database Insert: DBManager inserts new class record into classes table
+5. Notification Dispatch: NotificationService sends multi-channel notifications
+   - Web: Insert into notification_queue table with channel='web'
+   - Email: EmailService sends HTML email to teacher and admin
+   - Telegram: Bot sends message to teacher's Telegram chat
+6. WebSocket Broadcast: WebSocketService broadcasts 'class_added' event to all
+   connected clients
+7. Client Updates: All active clients receive event and update their interfaces
+   - Desktop apps: Update schedule tab, refresh statistics
+   - Web browsers: Update classes table, refresh balance cards
+   - Telegram bot: (Already notified via direct message)
+
+2.5.4 Process Architecture
+
+The system runs multiple concurrent processes managed by main.py:
+
+PROCESS 1: Flask Web Server
+- Function: Handles HTTP requests from web browsers
+- Port: 5000 (configurable)
+- Threading: Multi-threaded request handling
+- Lifecycle: Runs continuously until shutdown
+
+PROCESS 2: WebSocket Server
+- Function: Manages persistent WebSocket connections
+- Port: 5001 (configurable)
+- Event Loop: Asyncio event loop for async message handling
+- Lifecycle: Runs continuously until shutdown
+
+PROCESS 3: Telegram Bot
+- Function: Processes incoming Telegram messages
+- Mode: Webhook or polling (webhook preferred for production)
+- Event Loop: python-telegram-bot application event loop
+- Lifecycle: Runs continuously until shutdown
+
+PROCESS 4: Reminder Service (Optional)
+- Function: Periodically checks for debts exceeding threshold
+- Schedule: Runs daily at configured time
+- Execution: Background thread or scheduled task
+- Lifecycle: Scheduled execution at intervals
+
+PROCESS 5: PyQt6 Desktop Application
+- Function: GUI application for administrators
+- Execution: Separate process launched by user
+- Threading: Main GUI thread + WebSocket client thread
+- Lifecycle: User-controlled (launch and close as needed)
+
+INTER-PROCESS COMMUNICATION:
+- Database: Shared SQLite database file accessed by all processes
+- WebSocket: Real-time event propagation from any process to all clients
+- File System: Shared access to uploaded files (teacher photos, invoices)
+
+2.5.5 Security Architecture
+
+AUTHENTICATION LAYER:
+- Admin authentication: Username/password with bcrypt hashing
+- Teacher authentication: Phone + PIN (4-digit) with bcrypt hashing
+- Session management: Secure signed cookies with expiration
+- Token validation: Telegram bot token verification
+
+AUTHORIZATION LAYER:
+- Role-based access: Admins vs. teachers with different permissions
+- Route protection: Login-required decorators on protected endpoints
+- Data access control: Teachers access only their own data
+
+DATA PROTECTION:
+- Password hashing: Bcrypt with automatic salting
+- SQL injection prevention: Parameterized queries exclusively
+- XSS prevention: Template auto-escaping, input sanitization
+- CSRF protection: Token-based form validation (future enhancement)
+
+SECURE COMMUNICATION:
+- HTTPS: Production deployment with SSL/TLS certificates (recommended)
+- WebSocket Security: WSS protocol for encrypted WebSocket connections
+- API authentication: Session-based authentication for API endpoints
+
+CREDENTIAL MANAGEMENT:
+- Environment variables: Sensitive credentials in .env file
+- Git ignore: .env excluded from version control
+- API keys: Google AI, Telegram bot token stored securely
+
+
+2.6 TOOLS USED
+─────────────────────────────────────────────────────────────────────────────
+
+The development process employed various software tools for coding, testing,
+version control, database management, and deployment.
+
+2.6.1 Development Environments
+
+INTEGRATED DEVELOPMENT ENVIRONMENTS (IDEs):
+
+PyCharm Professional / Community Edition
+- Purpose: Primary Python development environment
+- Features: Intelligent code completion, debugging, refactoring, Git integration
+- Usage: Desktop application development, service layer implementation
+- Advantages: Excellent Python support, Django/Flask frameworks support, database
+  tools integration
+
+Visual Studio Code
+- Purpose: Lightweight code editor for web development
+- Features: Syntax highlighting, extensions, integrated terminal, Git integration
+- Extensions Used:
+  * Python: Python language support and debugging
+  * Pylance: Fast, feature-rich Python language server
+  * Jinja2: Template syntax highlighting
+  * Tailwind CSS IntelliSense: Tailwind CSS class suggestions
+  * SQLite: Database file viewing and querying
+- Usage: HTML/CSS/JavaScript development, configuration files editing
+
+Sublime Text
+- Purpose: Fast text editor for quick edits
+- Usage: Configuration files, logs viewing, quick modifications
+
+2.6.2 Version Control
+
+Git
+- Purpose: Distributed version control system
+- Usage: Source code versioning, branch management, collaboration
+- Workflow:
+  * Feature branches: Separate branches for new features
+  * Main branch: Stable, deployable code
+  * Commit messages: Descriptive messages documenting changes
+- Commands Used:
+  * git add: Stage changes
+  * git commit: Create commits
+  * git push/pull: Remote synchronization
+  * git branch/checkout: Branch management
+  * git merge: Integrate feature branches
+
+GitHub / GitLab (Optional)
+- Purpose: Remote repository hosting
+- Features: Code backup, collaboration, issue tracking
+- Usage: Repository hosting, team collaboration (if applicable)
+
+.gitignore Configuration:
+```
+*.pyc
+__pycache__/
+.env
+*.db
+uploads/
+invoices/
+*.log
+.vscode/
+.idea/
+```
+
+2.6.3 Database Tools
+
+DB Browser for SQLite
+- Purpose: Visual SQLite database management
+- Features: Table browsing, SQL query execution, schema visualization
+- Usage: Database inspection, manual data editing, schema verification
+- Operations: Viewing table structures, executing ad-hoc queries, examining indexes
+
+SQLite Command Line Interface
+- Purpose: Command-line database access
+- Usage: Database initialization, backup creation, schema modifications
+- Commands:
+  * .schema: Display table structures
+  * .tables: List all tables
+  * .dump: Export database to SQL
+  * .backup: Create database backups
+
+DataGrip (JetBrains)
+- Purpose: Universal database IDE
+- Features: Advanced query editor, data visualization, schema comparison
+- Usage: Complex query development, data analysis, database optimization
+
+2.6.4 API Testing Tools
+
+Postman
+- Purpose: API development and testing platform
+- Features: Request builder, response inspection, automated testing
+- Usage: Testing Flask API endpoints, verifying JSON responses
+- Collections: Organized API requests for admin, teacher, notification endpoints
+- Environment variables: Development/production configuration switching
+
+cURL
+- Purpose: Command-line HTTP client
+- Usage: Quick API endpoint testing, webhook debugging
+- Example: `curl -X POST http://localhost:5000/admin/api/add-teacher -d '...'`
+
+Python Requests Library (for testing scripts)
+- Purpose: Programmatic HTTP requests in Python scripts
+- Usage: Automated API testing, integration testing scripts
+
+2.6.5 Testing Tools
+
+unittest (Python Standard Library)
+- Purpose: Unit testing framework
+- Usage: Testing individual functions and classes
+- Test organization: Separate test files for each module
+- Assertions: assertEqual, assertTrue, assertRaises for validation
+
+pytest (Alternative Testing Framework)
+- Purpose: Advanced testing framework with powerful features
+- Features: Fixtures, parametrization, plugin ecosystem
+- Usage: Integration testing, end-to-end testing
+- Commands: `pytest tests/` to run all tests
+
+Qt Test Framework
+- Purpose: PyQt6 application testing
+- Usage: GUI component testing, signal-slot verification
+- Features: QTest class for simulating user interactions
+
+Manual Testing
+- Purpose: User interface testing, user experience validation
+- Process: Manual interaction with all three platforms
+- Focus: Usability, visual appearance, error handling
+- Test devices: Multiple browsers, Windows/Linux systems, mobile devices
+
+2.6.6 Debugging Tools
+
+Python Debugger (pdb)
+- Purpose: Interactive Python debugging
+- Usage: Setting breakpoints, inspecting variables, step execution
+- Commands: break, continue, step, next, print
+
+PyCharm Debugger
+- Purpose: Visual debugging interface
+- Features: Breakpoints, variable watches, call stack inspection
+- Usage: Complex bug investigation, multi-threaded debugging
+
+Browser Developer Tools
+- Purpose: Web application debugging
+- Features: JavaScript console, network inspector, DOM inspector
+- Browsers: Chrome DevTools, Firefox Developer Tools
+- Usage: JavaScript debugging, AJAX request inspection, CSS debugging
+
+Logging
+- Purpose: Runtime information recording
+- Library: Python logging module
+- Configuration: Log levels (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+- Output: Console logging during development, file logging in production
+- Format: Timestamp, level, module, message
+
+2.6.7 Design and Documentation Tools
+
+Draw.io / Diagrams.net
+- Purpose: Diagram creation
+- Usage: Architecture diagrams, flowcharts, ER diagrams
+- Export: PNG, PDF, SVG formats
+
+Markdown Editors
+- Purpose: Documentation authoring
+- Tools: Typora, MarkText, VS Code Markdown Preview
+- Usage: README files, API documentation, progress reports
+- Format: GitHub Flavored Markdown
+
+Figma / Adobe XD (Optional)
+- Purpose: UI/UX design and prototyping
+- Usage: Interface mockups before implementation
+- Features: Component libraries, responsive design previews
+
+2.6.8 Deployment Tools
+
+Waitress (Production WSGI Server)
+- Purpose: Production-ready Python web server
+- Usage: Serving Flask application in production
+- Advantages: Pure Python, Windows compatibility, stable performance
+- Command: `waitress-serve --port=5000 web.app:app`
+
+Nginx (Reverse Proxy)
+- Purpose: Reverse proxy and load balancer
+- Usage: HTTPS termination, static file serving, WebSocket proxying
+- Configuration: Proxy Flask application, handle SSL certificates
+
+Docker (Containerization)
+- Purpose: Application containerization
+- Usage: Consistent deployment across environments
+- Components: Dockerfile for building images, docker-compose for multi-container
+  setup
+- Benefits: Environment isolation, reproducible deployments
+
+Systemd (Linux Service Management)
+- Purpose: Managing application as system service
+- Usage: Automatic startup, process monitoring, log management
+- Configuration: Service unit files for Flask, WebSocket, bot processes
+
+Windows Services
+- Purpose: Windows service management
+- Usage: Running application as Windows background service
+- Tools: NSSM (Non-Sucking Service Manager) for wrapping Python applications
+
+2.6.9 Dependency Management
+
+pip (Python Package Installer)
+- Purpose: Installing Python packages
+- Usage: Installing dependencies from requirements.txt
+- Commands:
+  * pip install -r requirements.txt: Install all dependencies
+  * pip freeze > requirements.txt: Generate requirements file
+  * pip install --upgrade package: Update specific package
+
+Virtual Environments
+- Purpose: Isolated Python environments
+- Tools: venv (standard library), virtualenv
+- Usage: Project-specific dependency isolation
+- Commands:
+  * python -m venv venv: Create virtual environment
+  * source venv/bin/activate: Activate (Linux/Mac)
+  * venv\Scripts\activate: Activate (Windows)
+
+requirements.txt
+- Purpose: Dependency specification
+- Format: Package name with version constraints
+- Example:
+  ```
+  PyQt6>=6.6.0
+  Flask>=3.0.0
+  bcrypt>=4.1.2
+  ```
+
+2.6.10 Monitoring and Logging Tools
+
+System Logs
+- Purpose: Application runtime monitoring
+- Implementation: Python logging module with rotating file handlers
+- Log files: app.log, error.log, websocket.log, bot.log
+- Rotation: Daily or size-based rotation preventing excessive disk usage
+
+Console Output
+- Purpose: Development-time monitoring
+- Usage: Print statements, logger output to console
+- Tools: Colorama for colored console output on Windows
+
+Task Manager / Process Monitor
+- Purpose: System resource monitoring
+- Usage: CPU usage, memory consumption, process monitoring
+- Platforms: Windows Task Manager, Linux htop/top
+
+Application Performance Monitoring (APM) Tools (Future Enhancement)
+- Purpose: Production performance monitoring
+- Examples: Sentry (error tracking), New Relic, Datadog
+- Features: Error reporting, performance metrics, user analytics
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                              END OF PART 2
+═══════════════════════════════════════════════════════════════════════════════
+
+This comprehensive methodology chapter documents all technical approaches,
+languages, frameworks, database specifications, architectural decisions, and
+development tools employed in creating the Kurdistan Studio Management System.
+The detailed table structures provided directly from schema.py enable exact
+system replication and serve as authoritative reference documentation for future
+maintenance and enhancement efforts.

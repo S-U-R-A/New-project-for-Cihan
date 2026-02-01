@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(find:*)",
+      "Bash(pip install:*)",
+      "Bash(pip show:*)",
+      "Bash(python -c \"from database.db import DBManager; admins = DBManager.fetch_all(''SELECT * FROM admins''); print(f''Admin accounts found: {len(admins)}''); [print(f\"\"Username: {a[''username'']}, Name: {a[''name'']}\"\") for a in admins]\")",
+      "Bash(pandoc:*)",
+      "Bash(xargs:*)",
+      "Bash(ls:*)",
+      "Bash(python -c:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

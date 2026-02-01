@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kurdistan Studio</title>
+    <style>
+        /* فۆنتی ستاندارد بۆ هەموو ئامێرێک */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background: linear-gradient(-45deg, #047857, #065f46, #064e3b, #022c22);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            /* گرنگ: ڕێگەدان بە سکرۆڵکردن */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto; /* سکرۆڵ چالاک کراوە */
+        }
+
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 35px;
+            /* بۆشاییەکان ڕێکخراون */
+            padding: 140px 20px 40px 20px; 
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+            position: relative;
+            /* مارجن بۆ ئەوەی لۆگۆکە جێی ببێتەوە و سکرۆڵ بکرێت */
+            margin-top: 100px; 
+            margin-bottom: 50px;
+        }
+
+        /* --- لۆگۆی زەبەلاح (Super Giant) --- */
+        .logo-container {
+            width: 220px;
+            height: 220px;
+            background: white; border-radius: 50%;
+            position: absolute;
+            top: -110px; /* لۆگۆکە نیوەی لە دەرەوەیە */
+            left: 50%; transform: translateX(-50%);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            border: 8px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden; z-index: 20;
+        }
+        .logo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        h2 { font-size: 28px; font-weight: 900; margin-bottom: 10px; text-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        p.subtitle { font-size: 16px; color: rgba(255, 255, 255, 0.9); margin-bottom: 30px; }
+
+        input {
+            width: 100%; padding: 20px; border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.1);
+            color: white; font-size: 18px; text-align: center; outline: none;
+            transition: 0.3s; font-weight: bold; margin-bottom: 20px;
+        }
+        input::placeholder { color: rgba(255, 255, 255, 0.6); }
+        input:focus { background: rgba(255, 255, 255, 0.25); border-color: #34d399; transform: scale(1.05); }
+
+        button {
+            width: 100%; padding: 20px; border: none; border-radius: 20px;
+            background: linear-gradient(135deg, #34d399, #059669);
+            color: white; font-size: 22px; font-weight: 900; cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); transition: transform 0.2s;
+        }
+        button:active { transform: scale(0.95); }
+
+        .footer-link a { color: #6ee7b7; text-decoration: none; font-weight: bold; border-bottom: 2px dashed rgba(110, 231, 183, 0.5); }
+        .alert { background: rgba(220, 38, 38, 0.9); padding: 15px; border-radius: 20px; margin-bottom: 20px; font-weight: bold; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <audio id="bgMusic" loop preload="auto" style="display: none;">
+        <source src="/static/music.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="login-card">
+        <div class="logo-container">
+            <img src="/static/logo.png" alt="KS" class="logo-img" onerror="this.style.display='none'">
+        </div>
+        
+        <h2>بەخێربێیت مامۆستا</h2>
+        <p class="subtitle">تکایە زانیارییەکانت بنووسە</p>
+        
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}{% for message in messages %}<div class="alert">⚠️ {{ message }}</div>{% endfor %}{% endif %}
+        {% endwith %}
+        
+        <form method="POST">
+            <input type="tel" name="phone" placeholder="ژمارەی مۆبایل" required autocomplete="off">
+            <input type="password" name="pin" placeholder="PIN کۆد" required maxlength="6" inputmode="numeric">
+            <button type="submit">چوونەژوورەوە 🚀</button>
+        </form>
+        
+        <div style="margin-top: 30px; color: rgba(255,255,255,0.8); font-size: 14px;">
+            کێشەت هەیە؟ <br> 
+            <a href="https://t.me/{{ admin_contact|replace('@', '') }}" target="_blank" class="footer-link">پەیوەندی بە بەڕێوەبەر بکە</a>
+        </div>
+    </div>
+
+    <script>
+        var audio = document.getElementById("bgMusic");
+        var isPlaying = false;
+        function startMusic() {
+            if (!isPlaying) {
+                audio.volume = 0.5;
+                audio.play().then(() => { isPlaying = true; }).catch(err => console.log("Waiting..."));
+            }
+        }
+        document.addEventListener('click', startMusic);
+        document.addEventListener('touchstart', startMusic);
+    </script>
+</body>
+</html>

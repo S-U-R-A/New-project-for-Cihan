@@ -1,0 +1,1786 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    KURDISTAN STUDIO MANAGEMENT SYSTEM
+              A Multi-Platform Educational Institution Management Solution
+═══════════════════════════════════════════════════════════════════════════════
+
+
+PART F: CHAPTER THREE - IMPLEMENTATION (SECTION 3.4)
+═══════════════════════════════════════════════════════════════════════════════
+
+
+3.4 API ENDPOINTS REFERENCE
+─────────────────────────────────────────────────────────────────────────────
+
+This section provides comprehensive documentation of all HTTP API endpoints
+implemented in the Flask web application (web/app.py), including routes for
+authentication, page rendering, teacher operations, administrative functions,
+and AJAX API calls.
+
+ENDPOINT CATEGORIES:
+
+1. General Routes (3 endpoints)
+2. Authentication Routes (4 endpoints)
+3. Teacher Portal Routes (2 endpoints)
+4. Teacher API Routes (3 endpoints)
+5. Admin Portal Routes (2 endpoints)
+6. Admin API Routes (11 endpoints)
+
+TOTAL: 25 API endpoints
+
+
+═══════════════════════════════════════════════════════════════════════════════
+GENERAL ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These routes provide basic navigation and request routing based on authentication
+state.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 1. ROOT ROUTE                                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /
+HTTP METHOD: GET
+AUTHENTICATION: None (public route)
+
+DESCRIPTION:
+Root endpoint that redirects users to appropriate dashboard based on their
+authentication state. Acts as application entry point and intelligent router.
+
+PARAMETERS:
+None
+
+BEHAVIOR:
+1. Check if admin session exists (session['admin_id'])
+   → Redirect to /admin/dashboard
+2. Check if teacher session exists (session['teacher_id'])
+   → Redirect to /dashboard
+3. If no session exists
+   → Redirect to /login (teacher login page)
+
+IMPLEMENTATION:
+```python
+@app.route('/')
+def index():
+    if 'admin_id' in session:
+        return redirect(url_for('admin_dashboard'))
+    if 'teacher_id' in session:
+        return redirect(url_for('dashboard'))
+    return redirect(url_for('login'))
+```
+
+RESPONSE:
+- Type: HTTP 302 Redirect
+- Destination: /admin/dashboard, /dashboard, or /login
+
+USE CASES:
+- User navigates to http://localhost:5000/
+- Application determines where to send user based on authentication
+- Prevents showing wrong interface to wrong user type
+
+
+═══════════════════════════════════════════════════════════════════════════════
+AUTHENTICATION ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These routes handle user authentication, login, and logout for both teachers
+and administrators.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 2. TEACHER LOGIN                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /login
+HTTP METHOD: GET, POST
+AUTHENTICATION: None (public route)
+
+DESCRIPTION:
+Teacher authentication endpoint. Displays login form on GET request, processes
+authentication credentials on POST request using phone number and PIN code.
+
+GET REQUEST PARAMETERS:
+None
+
+POST REQUEST PARAMETERS:
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ phone        │ string   │ Yes      │ Teacher phone number (11 digits)       │
+│              │          │          │ Format: 07XXXXXXXXX                    │
+│ pin          │ string   │ Yes      │ 4-digit PIN code                       │
+│              │          │          │ Format: XXXX (numeric)                 │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        phone = request.form['phone']
+        pin = request.form['pin']
+
+        teacher = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE phone = ?",
+            (phone,)
+        )
+
+        if teacher:
+            try:
+                if bcrypt.checkpw(
+                    pin.encode('utf-8'),
+                    teacher['pin_hash'].encode('utf-8')
+                ):
+                    session['teacher_id'] = teacher['id']
+                    session['teacher_name'] = teacher['name']
+                    return redirect(url_for('dashboard'))
+                else:
+                    flash('PIN کۆد هەڵەیە', 'danger')
+            except:
+                flash('کێشەیەک لە PIN کۆد هەیە', 'danger')
+        else:
+            flash('ئەم ژمارەیە تۆمار نەکراوە', 'danger')
+
+    return render_template('login.html', admin_contact=config.ADMIN_CONTACT)
+```
+
+RESPONSE:
+GET Request:
+- Type: HTML page
+- Template: login.html
+- Context: {'admin_contact': config.ADMIN_CONTACT}
+
+POST Request (Success):
+- Type: HTTP 302 Redirect
+- Destination: /dashboard
+- Session Set: teacher_id, teacher_name
+
+POST Request (Failure):
+- Type: HTML page (login.html with error message)
+- Flash Messages:
+  * "PIN کۆد هەڵەیە" - Wrong PIN
+  * "کێشەیەک لە PIN کۆد هەیە" - PIN verification error
+  * "ئەم ژمارەیە تۆمار نەکراوە" - Phone not registered
+
+SECURITY:
+- bcrypt password verification (computationally expensive)
+- Session-based authentication
+- No raw password storage
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 3. TEACHER LOGOUT                                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /logout
+HTTP METHOD: GET
+AUTHENTICATION: None (any user can access)
+
+DESCRIPTION:
+Clears all session data and redirects to teacher login page. Effectively logs
+out any authenticated user (teacher or admin).
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login'))
+```
+
+RESPONSE:
+- Type: HTTP 302 Redirect
+- Destination: /login
+- Side Effect: All session data cleared
+
+USE CASES:
+- Teacher clicks logout button
+- Security logout after inactivity (future enhancement)
+- Forced logout for testing
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 4. ADMIN LOGIN                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/login
+HTTP METHOD: GET, POST
+AUTHENTICATION: None (public route)
+
+DESCRIPTION:
+Administrator authentication endpoint. Displays admin login form on GET,
+processes admin credentials on POST using username and password.
+
+GET REQUEST PARAMETERS:
+None
+
+POST REQUEST PARAMETERS:
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ username     │ string   │ Yes      │ Administrator username                 │
+│              │          │          │ Default: "admin"                       │
+│ password     │ string   │ Yes      │ Administrator password                 │
+│              │          │          │ Default: "admin123"                    │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        admin = DBManager.fetch_one(
+            "SELECT * FROM admins WHERE username = ?",
+            (username,)
+        )
+
+        if admin:
+            try:
+                if bcrypt.checkpw(
+                    password.encode('utf-8'),
+                    admin['password_hash'].encode('utf-8')
+                ):
+                    session['admin_id'] = admin['id']
+                    session['admin_name'] = admin['name']
+                    return redirect(url_for('admin_dashboard'))
+                else:
+                    flash('وشەی نهێنی هەڵەیە', 'danger')
+            except:
+                flash('کێشەیەک ڕوویدا', 'danger')
+        else:
+            flash('ناوی بەکارهێنەر هەڵەیە', 'danger')
+
+    return render_template('admin_login.html')
+```
+
+RESPONSE:
+GET Request:
+- Type: HTML page
+- Template: admin_login.html
+
+POST Request (Success):
+- Type: HTTP 302 Redirect
+- Destination: /admin/dashboard
+- Session Set: admin_id, admin_name
+
+POST Request (Failure):
+- Type: HTML page (admin_login.html with error)
+- Flash Messages:
+  * "وشەی نهێنی هەڵەیە" - Wrong password
+  * "کێشەیەک ڕوویدا" - Error occurred
+  * "ناوی بەکارهێنەر هەڵەیە" - Wrong username
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 5. ADMIN LOGOUT                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/logout
+HTTP METHOD: GET
+AUTHENTICATION: None (any user can access)
+
+DESCRIPTION:
+Clears admin session data and redirects to admin login page.
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/logout')
+def admin_logout():
+    session.pop('admin_id', None)
+    session.pop('admin_name', None)
+    return redirect(url_for('admin_login'))
+```
+
+RESPONSE:
+- Type: HTTP 302 Redirect
+- Destination: /admin/login
+- Side Effect: admin_id and admin_name removed from session
+
+
+═══════════════════════════════════════════════════════════════════════════════
+TEACHER PORTAL ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These routes serve HTML pages for authenticated teachers.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 6. TEACHER DASHBOARD                                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /dashboard
+HTTP METHOD: GET
+AUTHENTICATION: @login_required (teacher authentication required)
+
+DESCRIPTION:
+Renders teacher's personal dashboard displaying financial balance, upcoming
+classes, and booking form. Main interface for authenticated teachers.
+
+PARAMETERS:
+None (uses teacher_id from session)
+
+IMPLEMENTATION:
+```python
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    t_id = session['teacher_id']
+
+    teacher = DBManager.fetch_one(
+        "SELECT * FROM teachers WHERE id=?",
+        (t_id,)
+    )
+
+    balance = FinanceService.get_teacher_balance(t_id)
+
+    classes = DBManager.fetch_all(
+        """SELECT * FROM classes
+           WHERE teacher_id=? AND date >= DATE('now')
+           ORDER BY date ASC, start_time ASC""",
+        (t_id,)
+    )
+
+    return render_template(
+        'dashboard.html',
+        teacher=teacher,
+        balance=balance,
+        classes=classes
+    )
+```
+
+RESPONSE:
+- Type: HTML page
+- Template: dashboard.html
+- Context Data:
+  * teacher: Teacher record (id, name, phone, email, subject, rate, etc.)
+  * balance: Financial summary
+    - total_fees: Sum of all class fees
+    - total_paid: Sum of all payments
+    - debt: total_fees - total_paid
+  * classes: List of upcoming classes (date >= today)
+
+DATABASE QUERIES:
+1. SELECT teacher by id
+2. Calculate balance (via FinanceService)
+3. SELECT upcoming classes (date >= today, ordered by date/time)
+
+AUTHORIZATION:
+- Requires teacher authentication
+- Redirects to /login if not authenticated
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 7. BOOK CLASS (Teacher Portal)                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /book
+HTTP METHOD: POST
+AUTHENTICATION: @login_required (teacher authentication required)
+
+DESCRIPTION:
+Handles class booking requests from teacher portal. Validates business hours,
+checks for conflicts, calculates fees, inserts class record, and sends
+notifications.
+
+PARAMETERS (Form Data):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ date         │ string   │ Yes      │ Class date (YYYY-MM-DD)                │
+│              │          │          │ Example: "2024-01-15"                  │
+│ start_time   │ string   │ Yes      │ Class start time (HH:MM)               │
+│              │          │          │ Example: "14:00"                       │
+│ end_time     │ string   │ Yes      │ Class end time (HH:MM)                 │
+│              │          │          │ Example: "16:00"                       │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+VALIDATION RULES:
+1. Business Hours: Start >= 08:00, End <= 20:00
+2. Conflict Check: No overlapping classes (global check across all teachers)
+3. Time Order: End time > Start time (implicit in duration calculation)
+
+IMPLEMENTATION:
+```python
+@app.route('/book', methods=['POST'])
+@login_required
+def book_class():
+    t_id = session['teacher_id']
+    date = request.form['date']
+    start = request.form['start_time']
+    end = request.form['end_time']
+
+    # Validate business hours
+    s_h = int(start.split(':')[0])
+    e_h = int(end.split(':')[0])
+
+    if s_h < config.OPENING_HOUR or e_h > config.CLOSING_HOUR:
+        return jsonify({
+            'success': False,
+            'message': f'تەنها لە نێوان {config.OPENING_HOUR}:00 -
+                         {config.CLOSING_HOUR}:00 دەتوانی تۆمار بکەیت'
+        })
+
+    # Check global conflict
+    conflict = SchedulerService.check_conflict(
+        t_id, date, start, end, check_global=True
+    )
+    if conflict['conflict']:
+        return jsonify({'success': False, 'message': conflict['message']})
+
+    # Get teacher rate
+    teacher = DBManager.fetch_one("SELECT * FROM teachers WHERE id=?", (t_id,))
+    rate = teacher['hourly_rate'] if teacher else config.DEFAULT_HOURLY_RATE
+
+    # Calculate duration and fee
+    duration, fee = SchedulerService.calculate_fee(start, end, rate)
+
+    # Insert class
+    query = """INSERT INTO classes
+               (teacher_id, date, start_time, end_time, duration_hours,
+                fee, status, booked_by)
+               VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'web')"""
+
+    if DBManager.execute_query(query, (t_id, date, start, end, duration, fee)):
+        # Send notifications (web, email, telegram)
+        NotificationService.send_booking_notifications({
+            'teacher_id': t_id,
+            'teacher_name': teacher['name'],
+            'teacher_email': teacher.get('email'),
+            'teacher_telegram_id': teacher.get('telegram_chat_id'),
+            'date': date,
+            'start_time': start,
+            'end_time': end,
+            'duration': duration,
+            'fee': fee,
+            'class_id': None
+        }, source='web')
+
+        return jsonify({
+            'success': True,
+            'message': 'وانەکەت بە سەرکەوتوویی تۆمارکرا!'
+        })
+
+    return jsonify({'success': False, 'message': 'هەڵەیەک ڕوویدا'})
+```
+
+RESPONSE:
+- Type: JSON
+- Content-Type: application/json
+
+Success Response:
+```json
+{
+    "success": true,
+    "message": "وانەکەت بە سەرکەوتوویی تۆمارکرا!"
+}
+```
+
+Failure Responses:
+```json
+{
+    "success": false,
+    "message": "تەنها لە نێوان 8:00 - 20:00 دەتوانی تۆمار بکەیت"
+}
+```
+```json
+{
+    "success": false,
+    "message": "کاتەکە گیراوە - مامۆستای تر لەو کاتەدا وانەی هەیە"
+}
+```
+```json
+{
+    "success": false,
+    "message": "هەڵەیەک ڕوویدا"
+}
+```
+
+SIDE EFFECTS:
+1. Inserts class record to database
+2. Broadcasts WebSocket event (class_added)
+3. Sends notifications:
+   - Web notification to teacher's notification queue
+   - Email to teacher's email address
+   - Telegram message to teacher's Telegram account (if linked)
+   - Email to admin for awareness
+
+
+═══════════════════════════════════════════════════════════════════════════════
+TEACHER API ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These AJAX API endpoints serve JSON data for teacher portal features.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 8. GET NOTIFICATIONS                                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /api/notifications
+HTTP METHOD: GET
+AUTHENTICATION: @login_required (teacher authentication required)
+
+DESCRIPTION:
+Retrieves latest notifications for authenticated teacher, including booking
+confirmations, payment receipts, and system messages.
+
+PARAMETERS:
+None (uses teacher_id from session)
+
+IMPLEMENTATION:
+```python
+@app.route('/api/notifications')
+@login_required
+def get_notifications():
+    t_id = session['teacher_id']
+
+    notifications = DBManager.fetch_all(
+        """SELECT * FROM notification_queue
+           WHERE recipient_id=?
+           ORDER BY created_at DESC LIMIT 10""",
+        (t_id,)
+    )
+
+    return jsonify({'notifications': notifications})
+```
+
+RESPONSE:
+- Type: JSON
+- Content-Type: application/json
+
+Example Response:
+```json
+{
+    "notifications": [
+        {
+            "id": 1,
+            "recipient_id": 5,
+            "recipient_type": "teacher",
+            "channel": "web",
+            "message": "وانەیەکی نوێت تۆمارکرا بۆ 2024-01-15",
+            "message_type": "info",
+            "status": "unread",
+            "created_at": "2024-01-14 10:30:00"
+        },
+        {
+            "id": 2,
+            "recipient_id": 5,
+            "channel": "web",
+            "message": "پارەدانێک تۆمارکرا: 100,000 IQD",
+            "message_type": "success",
+            "status": "read",
+            "created_at": "2024-01-13 15:20:00"
+        }
+    ]
+}
+```
+
+DATABASE QUERY:
+```sql
+SELECT * FROM notification_queue
+WHERE recipient_id=?
+ORDER BY created_at DESC LIMIT 10
+```
+
+LIMIT: Returns maximum 10 most recent notifications
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 9. MARK NOTIFICATIONS AS READ                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /api/notifications/mark_read
+HTTP METHOD: POST
+AUTHENTICATION: @login_required (teacher authentication required)
+
+DESCRIPTION:
+Marks all unread notifications as read for authenticated teacher.
+
+PARAMETERS:
+None (uses teacher_id from session)
+
+IMPLEMENTATION:
+```python
+@app.route('/api/notifications/mark_read', methods=['POST'])
+@login_required
+def mark_notifications_read():
+    t_id = session['teacher_id']
+
+    DBManager.execute_query(
+        """UPDATE notification_queue
+           SET status='read'
+           WHERE recipient_id=? AND status='unread'""",
+        (t_id,)
+    )
+
+    return jsonify({'success': True})
+```
+
+RESPONSE:
+- Type: JSON
+- Content-Type: application/json
+
+```json
+{
+    "success": true
+}
+```
+
+DATABASE QUERY:
+```sql
+UPDATE notification_queue
+SET status='read'
+WHERE recipient_id=? AND status='unread'
+```
+
+SIDE EFFECT:
+All unread notifications for teacher changed to 'read' status
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 10. AI CHAT                                                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /api/chat
+HTTP METHOD: POST
+AUTHENTICATION: Optional (works for both authenticated and guest users)
+
+DESCRIPTION:
+Processes chat messages with AI assistant (Google Gemini), providing
+context-aware responses in Kurdish. Supports both authenticated teachers
+(with personalized context) and guest users.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ message      │ string   │ Yes      │ User's chat message in Kurdish or      │
+│              │          │          │ English                                │
+│ history      │ array    │ No       │ Conversation history (last 6 messages) │
+│              │          │          │ Format: ["User: ...", "AI: ..."]      │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/api/chat', methods=['POST'])
+def api_chat():
+    data = request.json
+    user_msg = data.get('message', '')
+    history = data.get('history', [])
+
+    t_id = None
+    teacher_context = "Guest"
+
+    if 'teacher_id' in session:
+        t_id = session['teacher_id']
+        t = DBManager.fetch_one("SELECT * FROM teachers WHERE id=?", (t_id,))
+        if t:
+            subject = t['subject'] if t['subject'] else "Undefined"
+            teacher_context = f"Name: {t['name']} | Rate: {t['hourly_rate']} | Subject: {subject}"
+
+    # Pass history to AI for context-aware responses
+    response = AIService.ask_gemini(user_msg, teacher_context, t_id, history)
+
+    return jsonify({'response': response})
+```
+
+REQUEST EXAMPLE:
+```json
+{
+    "message": "چ وانەیەکم هەیە ئەمڕۆ؟",
+    "history": [
+        "User: سڵاو",
+        "AI: سڵاو! چۆن یارمەتیت بدەم؟",
+        "User: چ وانەیەکم هەیە ئەمڕۆ؟"
+    ]
+}
+```
+
+RESPONSE:
+- Type: JSON
+- Content-Type: application/json
+
+Example Success Response:
+```json
+{
+    "response": "📅 بەرنامەی ئەمڕۆ (2024-01-14):\n\n1. ⏰ 14:00 - 16:00\n   💰 نرخ: 50,000\n\n📊 کۆ: 1 کلاس، 2.0 کاتژمێر"
+}
+```
+
+TEACHER CONTEXT:
+Authenticated teachers get personalized responses with access to:
+- Teacher name, subject, hourly rate
+- Their schedule and balance information
+- Ability to book/cancel classes via AI commands
+
+Guest users get limited generic responses without personal data access.
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 11. GET AVAILABLE TIME SLOTS                                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /api/available-slots
+HTTP METHOD: POST
+AUTHENTICATION: @login_required (teacher authentication required)
+
+DESCRIPTION:
+Returns available time slots for a specific date, showing which hours are
+free across all teachers in the studio.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ date         │ string   │ Yes      │ Date to check (YYYY-MM-DD)             │
+│              │          │          │ Example: "2024-01-15"                  │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/api/available-slots', methods=['POST'])
+@login_required
+def get_available_slots():
+    data = request.json
+    date = data.get('date')
+
+    if not date:
+        return jsonify({'success': False, 'message': 'بەروار دیاری بکە'})
+
+    try:
+        slots = SchedulerService.get_available_slots(date)
+        return jsonify({
+            'success': True,
+            'slots': slots,
+            'opening_hour': config.OPENING_HOUR,
+            'closing_hour': config.CLOSING_HOUR
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+REQUEST EXAMPLE:
+```json
+{
+    "date": "2024-01-15"
+}
+```
+
+RESPONSE:
+- Type: JSON
+- Content-Type: application/json
+
+Success Response:
+```json
+{
+    "success": true,
+    "slots": [
+        {"hour": 8, "available": true},
+        {"hour": 9, "available": true},
+        {"hour": 10, "available": false},
+        {"hour": 11, "available": true},
+        {"hour": 14, "available": false},
+        {"hour": 15, "available": true}
+    ],
+    "opening_hour": 8,
+    "closing_hour": 20
+}
+```
+
+Failure Response:
+```json
+{
+    "success": false,
+    "message": "بەروار دیاری بکە"
+}
+```
+
+
+═══════════════════════════════════════════════════════════════════════════════
+ADMIN PORTAL ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These routes serve HTML pages for authenticated administrators.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 12. ADMIN DASHBOARD                                                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/dashboard
+HTTP METHOD: GET
+AUTHENTICATION: @admin_required (admin authentication required)
+
+DESCRIPTION:
+Renders comprehensive administrative dashboard displaying studio statistics,
+teacher list, settings, and management tools.
+
+PARAMETERS:
+None (uses admin_id from session)
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/dashboard')
+@admin_required
+def admin_dashboard():
+    # Calculate statistics
+    total_teachers = DBManager.fetch_one(
+        "SELECT COUNT(*) as count FROM teachers"
+    )['count']
+
+    total_classes = DBManager.fetch_one(
+        "SELECT COUNT(*) as count FROM classes WHERE status='scheduled'"
+    )['count']
+
+    total_revenue = DBManager.fetch_one(
+        "SELECT SUM(fee) as total FROM classes WHERE status='scheduled'"
+    )['total'] or 0
+
+    total_paid = DBManager.fetch_one(
+        "SELECT SUM(amount) as total FROM payments"
+    )['total'] or 0
+
+    total_debt = total_revenue - total_paid
+
+    # Get all teachers
+    teachers = DBManager.fetch_all(
+        "SELECT * FROM teachers ORDER BY created_at DESC"
+    )
+
+    # Get settings
+    debt_threshold = DBManager.fetch_one(
+        "SELECT value FROM settings WHERE key='debt_threshold'"
+    )
+    reminder_interval = DBManager.fetch_one(
+        "SELECT value FROM settings WHERE key='reminder_interval_days'"
+    )
+    reminder_enabled = DBManager.fetch_one(
+        "SELECT value FROM settings WHERE key='reminder_enabled'"
+    )
+
+    settings = {
+        'debt_threshold': int(debt_threshold['value']) if debt_threshold else 30000,
+        'reminder_interval_days': int(reminder_interval['value']) if reminder_interval else 7,
+        'reminder_enabled': bool(int(reminder_enabled['value'])) if reminder_enabled else True
+    }
+
+    return render_template(
+        'admin_dashboard.html',
+        admin_name=session.get('admin_name'),
+        total_teachers=total_teachers,
+        total_classes=total_classes,
+        total_revenue=total_revenue,
+        total_paid=total_paid,
+        total_debt=total_debt,
+        teachers=teachers,
+        settings=settings
+    )
+```
+
+RESPONSE:
+- Type: HTML page
+- Template: admin_dashboard.html
+- Context Data:
+  * admin_name: Administrator's name from session
+  * total_teachers: Count of all teachers
+  * total_classes: Count of scheduled classes
+  * total_revenue: Sum of all class fees
+  * total_paid: Sum of all payments
+  * total_debt: Revenue - Paid
+  * teachers: List of all teacher records
+  * settings: System configuration (debt threshold, reminder interval, enabled)
+
+DATABASE QUERIES:
+1. SELECT COUNT teachers
+2. SELECT COUNT scheduled classes
+3. SELECT SUM class fees
+4. SELECT SUM payments
+5. SELECT all teachers (ordered by created_at DESC)
+6. SELECT settings (3 queries for different keys)
+
+AUTHORIZATION:
+- Requires admin authentication
+- Redirects to /admin/login if not authenticated
+
+
+═══════════════════════════════════════════════════════════════════════════════
+ADMIN API ROUTES
+═══════════════════════════════════════════════════════════════════════════════
+
+These AJAX API endpoints provide administrative functionality via JSON responses.
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 13. ADD TEACHER                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/add-teacher
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required (admin authentication required)
+
+DESCRIPTION:
+Creates new teacher account with profile information and hashed PIN.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ name         │ string   │ Yes      │ Teacher full name (Kurdish/English)    │
+│ phone        │ string   │ Yes      │ Phone number (11 digits, unique)       │
+│              │          │          │ Format: 07XXXXXXXXX                    │
+│ email        │ string   │ No       │ Email address (optional)               │
+│ subject      │ string   │ No       │ Teaching subject (e.g., "Guitar")      │
+│ hourly_rate  │ integer  │ No       │ Rate per hour in IQD                   │
+│              │          │          │ Default: config.DEFAULT_HOURLY_RATE    │
+│ pin          │ string   │ No       │ 4-digit PIN code                       │
+│              │          │          │ Default: "1234"                        │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/add-teacher', methods=['POST'])
+@admin_required
+def admin_add_teacher():
+    try:
+        data = request.json
+        name = data.get('name')
+        phone = data.get('phone')
+        email = data.get('email')
+        subject = data.get('subject', '')
+        hourly_rate = int(data.get('hourly_rate', config.DEFAULT_HOURLY_RATE))
+        pin = data.get('pin', '1234')
+
+        if not name or not phone:
+            return jsonify({
+                'success': False,
+                'message': 'ناو و ژمارە پێویستن'
+            })
+
+        # Hash PIN
+        pin_hash = bcrypt.hashpw(
+            pin.encode('utf-8'),
+            bcrypt.gensalt()
+        ).decode('utf-8')
+
+        # Insert to database
+        query = """INSERT INTO teachers
+                   (name, phone, email, subject, hourly_rate, pin_hash)
+                   VALUES (?, ?, ?, ?, ?, ?)"""
+
+        success = DBManager.execute_query(
+            query,
+            (name, phone, email, subject, hourly_rate, pin_hash)
+        )
+
+        if success:
+            return jsonify({
+                'success': True,
+                'message': 'مامۆستا بە سەرکەوتوویی زیادکرا'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'هەڵە لە زیادکردن'
+            })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+REQUEST EXAMPLE:
+```json
+{
+    "name": "Ahmed Hassan",
+    "phone": "07701234567",
+    "email": "ahmed@example.com",
+    "subject": "Guitar",
+    "hourly_rate": 25000,
+    "pin": "1234"
+}
+```
+
+RESPONSE:
+- Type: JSON
+
+Success Response:
+```json
+{
+    "success": true,
+    "message": "مامۆستا بە سەرکەوتوویی زیادکرا"
+}
+```
+
+Failure Responses:
+```json
+{
+    "success": false,
+    "message": "ناو و ژمارە پێویستن"
+}
+```
+```json
+{
+    "success": false,
+    "message": "هەڵە لە زیادکردن"
+}
+```
+
+SIDE EFFECTS:
+- Inserts teacher record to database
+- PIN hashed with bcrypt before storage
+- Broadcasts WebSocket event (teacher_added)
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 14. UPDATE TEACHER                                                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/update-teacher
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Updates existing teacher's information.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ teacher_id   │ integer  │ Yes      │ Teacher ID to update                   │
+│ name         │ string   │ Yes      │ Updated teacher name                   │
+│ phone        │ string   │ Yes      │ Updated phone number                   │
+│ email        │ string   │ No       │ Updated email                          │
+│ subject      │ string   │ No       │ Updated subject                        │
+│ hourly_rate  │ integer  │ Yes      │ Updated hourly rate                    │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/update-teacher', methods=['POST'])
+@admin_required
+def admin_update_teacher():
+    try:
+        data = request.json
+        teacher_id = data.get('teacher_id')
+        name = data.get('name')
+        phone = data.get('phone')
+        email = data.get('email')
+        subject = data.get('subject')
+        hourly_rate = data.get('hourly_rate')
+
+        query = """UPDATE teachers
+                   SET name = ?, phone = ?, email = ?, subject = ?, hourly_rate = ?
+                   WHERE id = ?"""
+
+        if DBManager.execute_query(
+            query,
+            (name, phone, email, subject, hourly_rate, teacher_id)
+        ):
+            return jsonify({
+                'success': True,
+                'message': 'زانیارییەکان نوێکرانەوە'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'هەڵە لە نوێکردنەوە'
+            })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+Success:
+```json
+{
+    "success": true,
+    "message": "زانیارییەکان نوێکرانەوە"
+}
+```
+
+SIDE EFFECTS:
+- Updates teacher record
+- Broadcasts WebSocket event (teacher_updated)
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 15. DELETE TEACHER                                                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/delete-teacher
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Deletes teacher account. Prevents deletion if teacher has any classes.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ teacher_id   │ integer  │ Yes      │ Teacher ID to delete                   │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/delete-teacher', methods=['POST'])
+@admin_required
+def admin_delete_teacher():
+    try:
+        data = request.json
+        teacher_id = data.get('teacher_id')
+
+        # Check if teacher has classes
+        classes = DBManager.fetch_all(
+            "SELECT * FROM classes WHERE teacher_id = ?",
+            (teacher_id,)
+        )
+
+        if classes:
+            return jsonify({
+                'success': False,
+                'message': 'ناتوانی بسڕیتەوە، ئەم مامۆستایە وانەی هەیە. سەرەتا وانەکان بسڕەوە'
+            })
+
+        # Delete teacher
+        if DBManager.execute_query(
+            "DELETE FROM teachers WHERE id = ?",
+            (teacher_id,)
+        ):
+            return jsonify({
+                'success': True,
+                'message': 'مامۆستا سڕایەوە'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'هەڵە لە سڕینەوە'
+            })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+Success:
+```json
+{
+    "success": true,
+    "message": "مامۆستا سڕایەوە"
+}
+```
+
+Failure (Has Classes):
+```json
+{
+    "success": false,
+    "message": "ناتوانی بسڕیتەوە، ئەم مامۆستایە وانەی هەیە. سەرەتا وانەکان بسڕەوە"
+}
+```
+
+SIDE EFFECTS:
+- Deletes teacher record (if no classes)
+- Broadcasts WebSocket event (teacher_deleted)
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 16. GET TEACHERS                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/get-teachers
+HTTP METHOD: GET
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Retrieves list of all teachers.
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/get-teachers', methods=['GET'])
+@admin_required
+def admin_get_teachers():
+    try:
+        teachers = DBManager.fetch_all(
+            "SELECT * FROM teachers ORDER BY created_at DESC"
+        )
+        return jsonify({'success': True, 'teachers': teachers})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "teachers": [
+        {
+            "id": 1,
+            "name": "Ahmed Hassan",
+            "phone": "07701234567",
+            "email": "ahmed@example.com",
+            "subject": "Guitar",
+            "hourly_rate": 25000,
+            "created_at": "2024-01-01 10:00:00"
+        }
+    ]
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 17. ADD CLASS (Admin)                                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/add-class
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Books class for teacher from admin panel.
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ teacher_id   │ integer  │ Yes      │ Teacher ID                             │
+│ date         │ string   │ Yes      │ Class date (YYYY-MM-DD)                │
+│ start_time   │ string   │ Yes      │ Start time (HH:MM)                     │
+│ end_time     │ string   │ Yes      │ End time (HH:MM)                       │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/add-class', methods=['POST'])
+@admin_required
+def admin_add_class():
+    try:
+        data = request.json
+        teacher_id = data.get('teacher_id')
+        date = data.get('date')
+        start = data.get('start_time')
+        end = data.get('end_time')
+
+        # Get teacher
+        teacher = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE id=?",
+            (teacher_id,)
+        )
+        if not teacher:
+            return jsonify({
+                'success': False,
+                'message': 'مامۆستا نەدۆزرایەوە'
+            })
+
+        # Check conflict
+        conflict = SchedulerService.check_conflict(
+            teacher_id, date, start, end, check_global=True
+        )
+        if conflict['conflict']:
+            return jsonify({
+                'success': False,
+                'message': conflict['message']
+            })
+
+        # Calculate fee
+        rate = teacher['hourly_rate']
+        duration, fee = SchedulerService.calculate_fee(start, end, rate)
+
+        # Insert class
+        query = """INSERT INTO classes
+                   (teacher_id, date, start_time, end_time, duration_hours,
+                    fee, status, booked_by)
+                   VALUES (?, ?, ?, ?, ?, ?, 'scheduled', 'admin')"""
+
+        if DBManager.execute_query(
+            query,
+            (teacher_id, date, start, end, duration, fee)
+        ):
+            # Send notifications
+            NotificationService.send_booking_notifications({
+                'teacher_id': teacher_id,
+                'teacher_name': teacher['name'],
+                'teacher_email': teacher.get('email'),
+                'teacher_telegram_id': teacher.get('telegram_chat_id'),
+                'date': date,
+                'start_time': start,
+                'end_time': end,
+                'duration': duration,
+                'fee': fee,
+                'class_id': None
+            }, source='admin_panel')
+
+            return jsonify({
+                'success': True,
+                'message': 'وانەکە تۆمارکرا'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'هەڵە لە تۆمارکردن'
+            })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+Success:
+```json
+{
+    "success": true,
+    "message": "وانەکە تۆمارکرا"
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 18. GET CLASSES                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/get-classes
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Retrieves classes filtered by date (optional).
+
+PARAMETERS (JSON Body):
+┌──────────────┬──────────┬──────────┬────────────────────────────────────────┐
+│ Parameter    │ Type     │ Required │ Description                            │
+├──────────────┼──────────┼──────────┼────────────────────────────────────────┤
+│ date         │ string   │ No       │ Filter by specific date (YYYY-MM-DD)   │
+│              │          │          │ If omitted, returns all classes        │
+└──────────────┴──────────┴──────────┴────────────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/get-classes', methods=['POST'])
+@admin_required
+def admin_get_classes():
+    try:
+        data = request.json
+        date = data.get('date')
+
+        if date:
+            classes = DBManager.fetch_all(
+                """SELECT c.*, t.name as teacher_name
+                   FROM classes c
+                   JOIN teachers t ON c.teacher_id = t.id
+                   WHERE c.date = ? AND c.status != 'cancelled'
+                   ORDER BY c.start_time""",
+                (date,)
+            )
+        else:
+            classes = DBManager.fetch_all(
+                """SELECT c.*, t.name as teacher_name
+                   FROM classes c
+                   JOIN teachers t ON c.teacher_id = t.id
+                   WHERE c.status != 'cancelled'
+                   ORDER BY c.date DESC, c.start_time
+                   LIMIT 100""",
+                ()
+            )
+
+        return jsonify({'success': True, 'classes': classes})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "classes": [
+        {
+            "id": 1,
+            "teacher_id": 5,
+            "teacher_name": "Ahmed Hassan",
+            "date": "2024-01-15",
+            "start_time": "14:00",
+            "end_time": "16:00",
+            "duration_hours": 2.0,
+            "fee": 50000,
+            "status": "scheduled"
+        }
+    ]
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 19. ADD PAYMENT                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/add-payment
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Records payment from teacher.
+
+PARAMETERS (JSON Body):
+┌──────────────────┬──────────┬──────────┬──────────────────────────────────┐
+│ Parameter        │ Type     │ Required │ Description                      │
+├──────────────────┼──────────┼──────────┼──────────────────────────────────┤
+│ teacher_id       │ integer  │ Yes      │ Teacher ID                       │
+│ amount           │ integer  │ Yes      │ Payment amount in IQD            │
+│ payment_method   │ string   │ No       │ Payment method (cash/bank/mobile)│
+│                  │          │          │ Default: "cash"                  │
+│ notes            │ string   │ No       │ Optional payment notes           │
+└──────────────────┴──────────┴──────────┴──────────────────────────────────┘
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/add-payment', methods=['POST'])
+@admin_required
+def admin_add_payment():
+    try:
+        data = request.json
+        teacher_id = data.get('teacher_id')
+        amount = int(data.get('amount'))
+        payment_method = data.get('payment_method', 'cash')
+        notes = data.get('notes', '')
+
+        teacher = DBManager.fetch_one(
+            "SELECT * FROM teachers WHERE id=?",
+            (teacher_id,)
+        )
+        if not teacher:
+            return jsonify({
+                'success': False,
+                'message': 'مامۆستا نەدۆزرایەوە'
+            })
+
+        # Insert payment
+        query = """INSERT INTO payments
+                   (teacher_id, amount, payment_date, payment_method, notes)
+                   VALUES (?, ?, DATE('now'), ?, ?)"""
+
+        if DBManager.execute_query(
+            query,
+            (teacher_id, amount, payment_method, notes)
+        ):
+            # Send notifications
+            NotificationService.send_payment_notifications({
+                'teacher_id': teacher_id,
+                'teacher_name': teacher['name'],
+                'teacher_email': teacher.get('email'),
+                'teacher_telegram_id': teacher.get('telegram_chat_id'),
+                'amount': amount
+            })
+
+            return jsonify({
+                'success': True,
+                'message': 'پارەدان تۆمارکرا'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'هەڵە لە تۆمارکردن'
+            })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+Success:
+```json
+{
+    "success": true,
+    "message": "پارەدان تۆمارکرا"
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 20. GET DEBTS                                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/get-debts
+HTTP METHOD: GET
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Retrieves list of teachers with outstanding debts, sorted by debt amount
+(highest first).
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/get-debts', methods=['GET'])
+@admin_required
+def admin_get_debts():
+    try:
+        teachers = DBManager.fetch_all("SELECT * FROM teachers")
+        debts = []
+
+        for teacher in teachers:
+            balance = FinanceService.get_teacher_balance(teacher['id'])
+            if balance['debt'] > 0:
+                debts.append({
+                    'teacher_id': teacher['id'],
+                    'teacher_name': teacher['name'],
+                    'phone': teacher['phone'],
+                    'email': teacher['email'],
+                    'debt': balance['debt'],
+                    'total_fees': balance['total_fees'],
+                    'total_paid': balance['total_paid']
+                })
+
+        # Sort by debt amount (highest first)
+        debts.sort(key=lambda x: x['debt'], reverse=True)
+
+        return jsonify({'success': True, 'debts': debts})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "debts": [
+        {
+            "teacher_id": 5,
+            "teacher_name": "Ahmed Hassan",
+            "phone": "07701234567",
+            "email": "ahmed@example.com",
+            "debt": 300000,
+            "total_fees": 500000,
+            "total_paid": 200000
+        },
+        {
+            "teacher_id": 8,
+            "teacher_name": "Sara Mahmoud",
+            "phone": "07512345678",
+            "email": "sara@example.com",
+            "debt": 150000,
+            "total_fees": 400000,
+            "total_paid": 250000
+        }
+    ]
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 21. GET SETTINGS                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/get-settings
+HTTP METHOD: GET
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Retrieves all system settings.
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/get-settings', methods=['GET'])
+@admin_required
+def admin_get_settings():
+    try:
+        settings = config.SettingsManager.get_all_settings()
+        return jsonify({'success': True, 'settings': settings})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "settings": {
+        "debt_threshold": 30000,
+        "reminder_interval_days": 7,
+        "reminder_enabled": true,
+        "opening_hour": 8,
+        "closing_hour": 20,
+        "default_hourly_rate": 25000
+    }
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 22. UPDATE SETTINGS                                                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/update-settings
+HTTP METHOD: POST
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Updates system settings.
+
+PARAMETERS (JSON Body):
+Any setting key-value pairs to update.
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/update-settings', methods=['POST'])
+@admin_required
+def admin_update_settings():
+    try:
+        data = request.json
+
+        # Update all settings in database
+        for key, value in data.items():
+            DBManager.execute_query(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                (key, str(value))
+            )
+
+        # Also save to config file
+        config.SettingsManager.save_settings(data)
+
+        return jsonify({
+            'success': True,
+            'message': 'رێکخستنەکان نوێکرانەوە'
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+REQUEST EXAMPLE:
+```json
+{
+    "debt_threshold": 35000,
+    "reminder_interval_days": 10,
+    "reminder_enabled": 1
+}
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "message": "رێکخستنەکان نوێکرانەوە"
+}
+```
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 23. GET STATISTICS                                                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+URL PATH: /admin/api/stats
+HTTP METHOD: GET
+AUTHENTICATION: @admin_required
+
+DESCRIPTION:
+Retrieves comprehensive studio statistics including teacher count, class count,
+revenue, payments, and debt.
+
+PARAMETERS:
+None
+
+IMPLEMENTATION:
+```python
+@app.route('/admin/api/stats', methods=['GET'])
+@admin_required
+def admin_get_stats():
+    try:
+        stats = {
+            'total_teachers': DBManager.fetch_one(
+                "SELECT COUNT(*) as count FROM teachers"
+            )['count'],
+
+            'total_classes': DBManager.fetch_one(
+                "SELECT COUNT(*) as count FROM classes WHERE status='scheduled'"
+            )['count'],
+
+            'total_revenue': DBManager.fetch_one(
+                "SELECT SUM(fee) as total FROM classes WHERE status='scheduled'"
+            )['total'] or 0,
+
+            'total_paid': DBManager.fetch_one(
+                "SELECT SUM(amount) as total FROM payments"
+            )['total'] or 0,
+        }
+
+        stats['total_debt'] = stats['total_revenue'] - stats['total_paid']
+
+        return jsonify({'success': True, 'stats': stats})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'هەڵە: {str(e)}'})
+```
+
+RESPONSE:
+```json
+{
+    "success": true,
+    "stats": {
+        "total_teachers": 15,
+        "total_classes": 28,
+        "total_revenue": 7500000,
+        "total_paid": 5200000,
+        "total_debt": 2300000
+    }
+}
+```
+
+
+═══════════════════════════════════════════════════════════════════════════════
+ENDPOINT SUMMARY TABLE
+═══════════════════════════════════════════════════════════════════════════════
+
+┌────┬─────────────────────────────────┬────────┬────────────┬────────────────┐
+│ #  │ Endpoint                        │ Method │ Auth       │ Category       │
+├────┼─────────────────────────────────┼────────┼────────────┼────────────────┤
+│ 1  │ /                               │ GET    │ None       │ General        │
+│ 2  │ /login                          │ GET/P  │ None       │ Auth           │
+│ 3  │ /logout                         │ GET    │ None       │ Auth           │
+│ 4  │ /admin/login                    │ GET/P  │ None       │ Auth           │
+│ 5  │ /admin/logout                   │ GET    │ None       │ Auth           │
+│ 6  │ /dashboard                      │ GET    │ Teacher    │ Teacher Portal │
+│ 7  │ /book                           │ POST   │ Teacher    │ Teacher Portal │
+│ 8  │ /api/notifications              │ GET    │ Teacher    │ Teacher API    │
+│ 9  │ /api/notifications/mark_read    │ POST   │ Teacher    │ Teacher API    │
+│ 10 │ /api/chat                       │ POST   │ Optional   │ Teacher API    │
+│ 11 │ /api/available-slots            │ POST   │ Teacher    │ Teacher API    │
+│ 12 │ /admin/dashboard                │ GET    │ Admin      │ Admin Portal   │
+│ 13 │ /admin/api/add-teacher          │ POST   │ Admin      │ Admin API      │
+│ 14 │ /admin/api/update-teacher       │ POST   │ Admin      │ Admin API      │
+│ 15 │ /admin/api/delete-teacher       │ POST   │ Admin      │ Admin API      │
+│ 16 │ /admin/api/get-teachers         │ GET    │ Admin      │ Admin API      │
+│ 17 │ /admin/api/add-class            │ POST   │ Admin      │ Admin API      │
+│ 18 │ /admin/api/get-classes          │ POST   │ Admin      │ Admin API      │
+│ 19 │ /admin/api/add-payment          │ POST   │ Admin      │ Admin API      │
+│ 20 │ /admin/api/get-debts            │ GET    │ Admin      │ Admin API      │
+│ 21 │ /admin/api/get-settings         │ GET    │ Admin      │ Admin API      │
+│ 22 │ /admin/api/update-settings      │ POST   │ Admin      │ Admin API      │
+│ 23 │ /admin/api/stats                │ GET    │ Admin      │ Admin API      │
+└────┴─────────────────────────────────┴────────┴────────────┴────────────────┘
+
+TOTAL ENDPOINTS: 23
+- General Routes: 1
+- Authentication Routes: 4
+- Teacher Portal Routes: 2
+- Teacher API Routes: 4
+- Admin Portal Routes: 1
+- Admin API Routes: 11
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                              END OF API REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+This comprehensive API documentation provides complete reference for all HTTP
+endpoints implemented in the Kurdistan Studio Management System web application,
+enabling developers to understand, integrate with, and extend the system's
+capabilities.

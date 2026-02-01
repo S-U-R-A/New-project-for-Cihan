@@ -1,0 +1,1418 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    KURDISTAN STUDIO MANAGEMENT SYSTEM
+              A Multi-Platform Educational Institution Management Solution
+═══════════════════════════════════════════════════════════════════════════════
+
+
+PART F: CHAPTER THREE - IMPLEMENTATION (SECTION 3.1)
+═══════════════════════════════════════════════════════════════════════════════
+
+This section provides comprehensive documentation of the Desktop Application
+implementation, detailing all user interface components, features, interactions,
+and design specifications.
+
+
+3.1 DESKTOP APPLICATION (PyQt6)
+─────────────────────────────────────────────────────────────────────────────
+
+The desktop application represents the primary administrative interface for the
+Kurdistan Studio Management System. Built using PyQt6 framework, it provides a
+rich, native graphical user interface with modern design aesthetics, real-time
+data synchronization, and comprehensive functionality for managing all aspects
+of studio operations.
+
+3.1.1 Application Architecture
+
+MAIN APPLICATION STRUCTURE:
+
+The desktop application follows a modular architecture with the following
+component hierarchy:
+
+```
+ModernMainWindow (QMainWindow)
+├── Central Widget (QWidget)
+│   ├── Main Layout (QVBoxLayout)
+│   │   ├── Header Section
+│   │   │   ├── Title Label ("ستۆدیۆی کوردستان")
+│   │   │   └── Connection Status Indicator
+│   │   ├── Tab Widget (QTabWidget)
+│   │   │   ├── Dashboard Tab
+│   │   │   ├── Teachers Tab
+│   │   │   ├── Schedule Tab
+│   │   │   ├── Finance Tab
+│   │   │   ├── Telegram Tab
+│   │   │   └── Notifications Tab
+│   │   └── Status Bar
+├── WebSocket Client Thread (QThread)
+│   └── Asynchronous WebSocket Connection
+├── Dialog Components
+│   ├── Teacher Dialog (Add/Edit)
+│   ├── Class Dialog (Book/Edit)
+│   ├── Payment Dialog (Record Payment)
+│   └── Settings Dialog (Configuration)
+└── Background Services
+    ├── Database Manager
+    ├── Finance Service
+    └── Scheduler Service
+```
+
+INITIALIZATION SEQUENCE:
+
+1. Application Startup (main.py):
+   - Parse command-line arguments for UI selection
+   - Initialize database connection
+   - Load configuration from config.py
+   - Create QApplication instance
+   - Instantiate ModernMainWindow or ClassicMainWindow based on user choice
+   - Display main window
+   - Start application event loop
+
+2. Main Window Construction:
+   - Apply window properties (title, geometry, icon)
+   - Initialize database connection
+   - Setup UI components (tabs, layouts, widgets)
+   - Apply styling (QSS stylesheets, colors, fonts)
+   - Create WebSocket client thread
+   - Connect signal-slot connections
+   - Load initial data from database
+   - Start WebSocket connection for real-time updates
+
+3. WebSocket Thread Initialization:
+   - Create separate QThread for WebSocket operations
+   - Initialize asyncio event loop in thread
+   - Connect to WebSocket server (ws://localhost:5001)
+   - Register signal handlers for incoming messages
+   - Implement automatic reconnection logic
+
+TECHNICAL IMPLEMENTATION DETAILS:
+
+File: ui/modern_main_window.py
+Lines of Code: ~400+ lines
+Key Classes:
+- ModernMainWindow(QMainWindow): Main application window
+- WebSocketClient(QThread): Real-time synchronization client
+
+Dependencies:
+- PyQt6.QtWidgets: UI components
+- PyQt6.QtCore: Signal-slot mechanism, threading
+- PyQt6.QtGui: Colors, fonts, styling
+- PyQt6.QtCharts: Data visualization
+
+
+3.1.2 User Interface Design Specifications
+
+DESIGN PHILOSOPHY:
+
+The desktop application employs modern design principles inspired by contemporary
+web design trends, creating a visually appealing, professional interface that
+enhances user engagement and productivity.
+
+VISUAL DESIGN ELEMENTS:
+
+1. COLOR SCHEME - Purple Gradient Theme
+
+PRIMARY COLORS:
+- Primary Purple: RGB(139, 92, 246) / #8B5CF6
+- Dark Purple: RGB(109, 40, 217) / #6D28D9
+- Light Purple: RGB(167, 139, 250) / #A78BFA
+- Accent Purple: RGB(196, 181, 253) / #C4B5FD
+
+BACKGROUND GRADIENT:
+The main window features an animated purple gradient background creating depth
+and visual interest:
+
+```python
+background: qlineargradient(
+    x1:0, y1:0, x2:1, y2:1,
+    stop:0 #8B5CF6,    # Top-left: Primary purple
+    stop:0.5 #6D28D9,  # Center: Dark purple
+    stop:1 #A78BFA     # Bottom-right: Light purple
+);
+```
+
+This diagonal gradient (top-left to bottom-right) creates smooth color
+transitions matching the web application's aesthetic for consistent visual
+identity across platforms.
+
+NEUTRAL COLORS:
+- White: RGB(255, 255, 255) / #FFFFFF - Text on dark backgrounds
+- Light Gray: RGB(243, 244, 246) / #F3F4F6 - Subtle backgrounds
+- Medium Gray: RGB(156, 163, 175) / #9CA3AF - Secondary text
+- Dark Gray: RGB(31, 41, 55) / #1F2937 - Text on light backgrounds
+- Black: RGB(0, 0, 0) / #000000 - High contrast text
+
+STATE COLORS:
+- Success Green: RGB(16, 185, 129) / #10B981
+- Warning Yellow: RGB(245, 158, 11) / #F59E0B
+- Error Red: RGB(239, 68, 68) / #EF4444
+- Info Blue: RGB(59, 130, 246) / #3B82F6
+
+2. GLASS-MORPHISM EFFECTS
+
+Glass-morphism represents a design trend featuring translucent, frosted-glass
+appearance with blur effects. Implementation in PyQt6:
+
+```python
+# Card/Widget Glass Effect
+QWidget#glassCard {
+    background: rgba(255, 255, 255, 0.1);  /* Semi-transparent white */
+    border: 1px solid rgba(255, 255, 255, 0.2);  /* Subtle border */
+    border-radius: 16px;  /* Rounded corners */
+}
+```
+
+VISUAL CHARACTERISTICS:
+- Semi-transparent backgrounds (10-20% opacity)
+- Subtle borders with increased opacity (20-30%)
+- Backdrop blur effects (simulated through color layering)
+- Rounded corners (12-20px border radius)
+- Soft shadows for depth perception
+
+APPLICATION IN COMPONENTS:
+- Statistics cards on Dashboard
+- Table containers
+- Dialog backgrounds
+- Button hover states
+- Input field focus states
+
+3. TYPOGRAPHY
+
+FONT FAMILIES:
+Primary Font: "Segoe UI" (Windows standard)
+Fallback Chain: Tahoma, Geneva, Verdana, sans-serif
+
+Kurdish Text: System fonts with Arabic/Kurdish character support
+- Windows: Segoe UI supports Kurdish characters
+- Font rendering: Subpixel antialiasing for clarity
+
+FONT SIZES:
+- Heading 1: 28px (bold) - Main window title
+- Heading 2: 22px (bold) - Tab headers, section titles
+- Heading 3: 18px (semi-bold) - Card titles, subsections
+- Body Text: 14px (regular) - Standard content
+- Small Text: 12px (regular) - Metadata, timestamps
+- Tiny Text: 10px (regular) - Footer information
+
+FONT WEIGHTS:
+- Regular (400): Standard text
+- Medium (500): Emphasized text
+- Semi-Bold (600): Subheadings
+- Bold (700): Headings, important labels
+- Extra-Bold (800): Statistics numbers
+
+4. SPACING AND LAYOUT
+
+PADDING STANDARDS:
+- Card Padding: 20px (internal spacing)
+- Section Padding: 16px (between sections)
+- Element Padding: 12px (within elements)
+- Compact Padding: 8px (tight spacing)
+- Minimal Padding: 4px (minimal separation)
+
+MARGIN STANDARDS:
+- Large Margin: 24px (major sections)
+- Medium Margin: 16px (standard separation)
+- Small Margin: 8px (related elements)
+- Tiny Margin: 4px (minimal gaps)
+
+BORDER RADIUS:
+- Large Radius: 20px (cards, containers)
+- Medium Radius: 12px (buttons, inputs)
+- Small Radius: 8px (badges, tags)
+- Minimal Radius: 4px (subtle rounding)
+
+5. ANIMATION AND TRANSITIONS
+
+HOVER EFFECTS:
+Buttons and interactive elements feature smooth transitions on hover:
+
+```python
+QPushButton {
+    background-color: #8B5CF6;
+    transition: background-color 0.3s ease;
+}
+
+QPushButton:hover {
+    background-color: #6D28D9;  /* Darker purple on hover */
+}
+```
+
+TRANSITION PROPERTIES:
+- Duration: 200-300ms (smooth, not sluggish)
+- Easing: Ease-in-out (natural acceleration/deceleration)
+- Properties: Background color, border color, box shadow, transform
+
+INTERACTIVE FEEDBACK:
+- Button Press: Slight scale reduction (transform: scale(0.98))
+- Focus State: Highlighted border (2px solid accent color)
+- Loading States: Animated spinner or progress indicator
+- Success/Error: Brief highlight animation (fade-in-out)
+
+6. ICONOGRAPHY
+
+ICON SYSTEM:
+- Icon Library: Unicode emoji + Qt Standard Icons
+- Icon Sizes: 16px (small), 24px (medium), 32px (large), 48px (extra-large)
+- Icon Colors: Match surrounding text or accent colors
+
+UNICODE EMOJI USAGE:
+- Dashboard: 📊 📈 💰 👥
+- Teachers: 👨‍🏫 ➕ ✏️ 🗑️
+- Schedule: 📅 ⏰ ✅ ❌
+- Finance: 💵 💳 📃 💸
+- Telegram: 🤖 💬 📱 🔔
+- Notifications: 🔔 ✉️ ⚠️ ℹ️
+
+7. SHADOW EFFECTS
+
+BOX SHADOWS:
+Subtle shadows provide depth perception and visual hierarchy:
+
+```python
+# Card Shadow
+box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+
+# Hover Shadow (elevated)
+box-shadow: 0 10px 15px rgba(0, 0, 0, 0.15);
+
+# Dialog Shadow (prominent)
+box-shadow: 0 20px 25px rgba(0, 0, 0, 0.25);
+```
+
+SHADOW PARAMETERS:
+- Horizontal Offset: 0px (centered)
+- Vertical Offset: 4-25px (downward shadows)
+- Blur Radius: 6-25px (soft edges)
+- Color: Black with 10-25% opacity
+
+
+3.1.3 Main Window Components
+
+WINDOW PROPERTIES:
+
+Title: "ستۆدیۆی کوردستان - Kurdistan Studio Management System"
+Default Size: 1200px width × 800px height
+Minimum Size: 1000px width × 700px height
+Position: Centered on screen on first launch
+Resizable: Yes, with responsive layout adaptation
+Icon: Application icon (studio_icon.png)
+
+HEADER SECTION:
+
+The header occupies the top portion of the main window, providing:
+
+TITLE DISPLAY:
+- Kurdish Title: "ستۆدیۆی کوردستان" (Kurdistan Studio)
+- Font: Segoe UI, 28px, Extra-Bold
+- Color: White (#FFFFFF)
+- Text Alignment: Center
+- Text Shadow: Subtle dark shadow for readability on gradient
+
+CONNECTION STATUS INDICATOR:
+Real-time WebSocket connection status visualization:
+
+CONNECTED STATE:
+- Icon: 🟢 Green circle
+- Label: "متصل" (Connected in Kurdish)
+- Color: Success Green (#10B981)
+- Tooltip: "Connected to real-time server"
+
+DISCONNECTED STATE:
+- Icon: 🔴 Red circle
+- Label: "قطع الاتصال" (Disconnected)
+- Color: Error Red (#EF4444)
+- Tooltip: "Disconnected - attempting reconnection"
+
+CONNECTING STATE:
+- Icon: 🟡 Yellow circle (animated)
+- Label: "يتصل..." (Connecting)
+- Color: Warning Yellow (#F59E0B)
+- Tooltip: "Establishing connection..."
+
+Implementation Location: Top-right corner of header
+Update Mechanism: WebSocket client signals trigger status updates
+
+TAB WIDGET:
+
+The central component organizing application functionality into logical sections.
+
+TAB CONFIGURATION:
+- Tab Position: Top (default Qt tab position)
+- Tab Style: Custom styled with rounded tops
+- Active Tab: Highlighted with brighter purple background
+- Inactive Tabs: Semi-transparent appearance
+- Tab Icons: Emoji icons for visual identification
+- Tab Count: 6 tabs (Dashboard, Teachers, Schedule, Finance, Telegram, Notifications)
+
+TAB SWITCHING BEHAVIOR:
+- Click: Direct tab selection
+- Keyboard: Ctrl+Tab (next), Ctrl+Shift+Tab (previous)
+- Programmatic: setCurrentIndex() method for automated switching
+- State Preservation: Each tab maintains state when switching away
+
+STATUS BAR:
+
+Bottom status bar providing system information:
+
+ELEMENTS:
+- Left Section: Last database update timestamp
+- Center Section: Quick action buttons (Refresh, Settings)
+- Right Section: Database status indicator, record counts
+
+STATUS MESSAGES:
+- Transient Messages: Displayed for 3000ms (3 seconds)
+- Permanent Widgets: Always visible (connection status, time)
+- Color Coding: Success (green), Warning (yellow), Error (red)
+
+Implementation:
+```python
+self.statusBar().showMessage("✅ Data refreshed successfully", 3000)
+```
+
+
+3.1.4 Dashboard Tab - Statistics and Overview
+
+PURPOSE:
+Provides at-a-glance overview of key performance indicators, recent activities,
+and system statistics for quick decision-making.
+
+LAYOUT STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│                          📊 DASHBOARD                                   │
+├──────────────────────┬──────────────────────┬─────────────────────────┤
+│  👥 Total Teachers   │  📅 Upcoming Classes │  💰 Total Revenue       │
+│      15              │      28              │      7,500,000 IQD      │
+├──────────────────────┼──────────────────────┼─────────────────────────┤
+│  💵 Total Paid       │  📊 Outstanding Debt │  ⏰ Today's Classes     │
+│      5,200,000 IQD   │      2,300,000 IQD   │      8 Classes          │
+├──────────────────────┴──────────────────────┴─────────────────────────┤
+│                      📈 Revenue Chart                                   │
+│                    (Last 30 Days Trend)                                 │
+│                                                                         │
+│         [Line Chart showing daily revenue]                              │
+│                                                                         │
+├─────────────────────────────────────────────────────────────────────────┤
+│                   📊 Debt Distribution Chart                            │
+│                    (Teachers with Outstanding Debts)                    │
+│                                                                         │
+│         [Bar Chart showing top 10 teachers by debt]                     │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+STATISTICS CARDS:
+
+Each statistic displays in a glass-morphism card with:
+
+CARD STRUCTURE:
+┌────────────────────────┐
+│  🔸 Icon               │
+│  Label Text            │
+│  Large Number          │
+│  Trend Indicator       │
+└────────────────────────┘
+
+IMPLEMENTED STATISTICS:
+
+1. TOTAL TEACHERS CARD
+   Icon: 👥 (Two People emoji)
+   Label: "کۆی مامۆستایان" (Total Teachers)
+   Value: Integer count from teachers table
+   SQL Query: SELECT COUNT(*) FROM teachers
+   Trend: Shows increase/decrease since last week
+   Color: Primary Purple (#8B5CF6)
+
+2. UPCOMING CLASSES CARD
+   Icon: 📅 (Calendar emoji)
+   Label: "وانەی داهاتوو" (Upcoming Classes)
+   Value: Count of scheduled future classes
+   SQL Query: SELECT COUNT(*) FROM classes WHERE date >= DATE('now')
+              AND status = 'scheduled'
+   Trend: Comparison to last week's scheduled classes
+   Color: Info Blue (#3B82F6)
+
+3. TOTAL REVENUE CARD
+   Icon: 💰 (Money Bag emoji)
+   Label: "کۆی داهات" (Total Revenue)
+   Value: Sum of all class fees
+   SQL Query: SELECT SUM(fee) FROM classes WHERE status = 'scheduled'
+   Format: Comma-separated thousands (e.g., 7,500,000)
+   Currency: IQD (Iraqi Dinar)
+   Trend: Percentage change from last month
+   Color: Success Green (#10B981)
+
+4. TOTAL PAID CARD
+   Icon: 💵 (Dollar Bills emoji)
+   Label: "کۆی پارەی دراو" (Total Paid)
+   Value: Sum of all payments
+   SQL Query: SELECT SUM(amount) FROM payments
+   Format: Comma-separated thousands
+   Currency: IQD
+   Trend: Payment velocity (avg per week)
+   Color: Emerald Green (#059669)
+
+5. OUTSTANDING DEBT CARD
+   Icon: 📊 (Chart emoji)
+   Label: "قەرزی ماوە" (Outstanding Debt)
+   Value: Total Revenue - Total Paid
+   Calculation: (SUM(classes.fee) - SUM(payments.amount))
+   Format: Comma-separated thousands
+   Currency: IQD
+   Trend: Change from last month
+   Color: Warning Yellow if > threshold, Error Red if critical
+   Alert: Visual warning if debt exceeds configured threshold
+
+6. TODAY'S CLASSES CARD
+   Icon: ⏰ (Alarm Clock emoji)
+   Label: "وانەکانی ئەمڕۆ" (Today's Classes)
+   Value: Count of classes scheduled for current date
+   SQL Query: SELECT COUNT(*) FROM classes WHERE date = DATE('now')
+              AND status = 'scheduled'
+   Trend: Not applicable (daily metric)
+   Color: Accent Purple (#C4B5FD)
+
+CARD INTERACTIVE FEATURES:
+- Click: Navigate to detailed view of that metric
+- Hover: Display tooltip with additional information
+- Right-Click: Context menu with export/share options
+- Animation: Brief highlight animation on data update
+
+CHARTS AND VISUALIZATIONS:
+
+The dashboard incorporates interactive charts using PyQt6.QtCharts module:
+
+1. REVENUE TREND CHART (Line Chart)
+
+Type: QLineSeries + QChart
+Time Period: Last 30 days
+X-Axis: Date (daily intervals)
+Y-Axis: Revenue in IQD (auto-scaled)
+
+DATA SOURCE:
+```sql
+SELECT date, SUM(fee) as daily_revenue
+FROM classes
+WHERE date >= DATE('now', '-30 days')
+  AND date <= DATE('now')
+  AND status = 'scheduled'
+GROUP BY date
+ORDER BY date ASC
+```
+
+VISUAL PROPERTIES:
+- Line Color: Primary Purple (#8B5CF6)
+- Line Width: 3px
+- Data Points: Circular markers (6px diameter)
+- Fill: Optional gradient fill below line
+- Grid Lines: Horizontal dashed lines for readability
+- Axis Labels: Kurdish numerals and dates
+
+INTERACTIVE FEATURES:
+- Hover: Tooltip showing exact date and amount
+- Zoom: Mouse wheel zoom in/out
+- Pan: Click and drag to pan through data
+- Reset: Double-click to reset zoom/pan
+
+ANNOTATIONS:
+- Peak Days: Highlighted with special markers
+- Average Line: Dashed horizontal line showing 30-day average
+- Trend Line: Optional linear regression line
+
+2. DEBT DISTRIBUTION CHART (Bar Chart)
+
+Type: QBarSeries + QChart
+Display: Horizontal bar chart
+Metric: Outstanding debt per teacher (top 10)
+Sort Order: Descending by debt amount
+
+DATA SOURCE:
+```sql
+SELECT t.name,
+       (SELECT COALESCE(SUM(fee), 0) FROM classes WHERE teacher_id = t.id) -
+       (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE teacher_id = t.id)
+       as debt
+FROM teachers t
+WHERE debt > 0
+ORDER BY debt DESC
+LIMIT 10
+```
+
+VISUAL PROPERTIES:
+- Bar Colors: Gradient from yellow (low debt) to red (high debt)
+- Bar Height: Proportional to debt amount
+- Bar Labels: Teacher names (right-aligned)
+- Value Labels: Debt amounts on bar ends
+- Background: Subtle grid for value estimation
+
+INTERACTIVE FEATURES:
+- Click Bar: Navigate to teacher's finance details
+- Hover: Tooltip with complete financial breakdown
+- Color Coding: Visual severity indication
+
+ADDITIONAL DASHBOARD FEATURES:
+
+QUICK ACTIONS SECTION:
+Floating action buttons for common tasks:
+- ➕ Add Teacher: Opens teacher dialog
+- 📅 Book Class: Opens class booking dialog
+- 💵 Record Payment: Opens payment dialog
+- 🔄 Refresh Data: Manually refresh statistics
+
+Implementation: Circular floating buttons in bottom-right corner
+
+RECENT ACTIVITIES FEED:
+Chronological list of recent system activities:
+- Last 10 activities (classes booked, payments received, teachers added)
+- Timestamp with relative time (e.g., "5 minutes ago", "2 hours ago")
+- Icon indicating activity type
+- Brief description in Kurdish
+- Click to view details
+
+ALERTS AND NOTIFICATIONS:
+Prominent alerts displayed at top of dashboard:
+- Critical: Overdue debts exceeding critical threshold
+- Warning: Upcoming classes without teacher confirmation
+- Info: System updates or maintenance notices
+- Success: Recently completed positive actions
+
+REFRESH MECHANISM:
+- Automatic: Every 30 seconds via timer
+- Manual: Refresh button click
+- WebSocket: Immediate update on relevant events
+- Pull-to-Refresh: Drag-down gesture (future enhancement)
+
+DATA LOADING STATES:
+- Initial Load: Skeleton screens with animated placeholders
+- Updating: Subtle loading indicator overlay
+- Error: Error message with retry button
+- Empty State: Friendly message with guidance for new users
+
+
+3.1.5 Teachers Tab - Teacher Management
+
+PURPOSE:
+Comprehensive teacher profile management including creation, editing, viewing,
+and deletion of teacher records with detailed information display.
+
+LAYOUT STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  👨‍🏫 TEACHERS                        🔍 Search: [_________]  ➕ Add     │
+├─────────────────────────────────────────────────────────────────────────┤
+│  ID │ Photo │ Name           │ Subject │ Phone      │ Rate    │ Actions │
+├─────┼───────┼────────────────┼─────────┼────────────┼─────────┼─────────┤
+│  1  │ [📷] │ Ahmed Hassan   │ Guitar  │ 0770123... │ 25,000  │ ✏️ 🗑️   │
+│  2  │ [📷] │ Sara Mahmoud   │ Piano   │ 0751234... │ 30,000  │ ✏️ 🗑️   │
+│  3  │ [📷] │ Kawa Ali      │ Violin  │ 0780345... │ 25,000  │ ✏️ 🗑️   │
+│ ... │ ...   │ ...            │ ...     │ ...        │ ...     │ ...     │
+└─────┴───────┴────────────────┴─────────┴────────────┴─────────┴─────────┘
+│                         Showing 15 teachers                              │
+└──────────────────────────────────────────────────────────────────────────┘
+
+TABLE VIEW IMPLEMENTATION:
+
+Component: QTableWidget with custom styling
+Row Height: 60px (accommodating photo thumbnails)
+Column Count: 7 columns (ID, Photo, Name, Subject, Phone, Rate, Actions)
+
+COLUMN SPECIFICATIONS:
+
+1. ID COLUMN
+   Header: "ID"
+   Width: 50px (fixed)
+   Alignment: Center
+   Content: Auto-incrementing teacher ID from database
+   Sortable: Yes (numeric sort)
+   Visible: Optional (can be hidden for cleaner view)
+
+2. PHOTO COLUMN
+   Header: "📷 Photo"
+   Width: 60px (fixed)
+   Alignment: Center
+   Content: Circular thumbnail of teacher photo
+   Default: Generic avatar icon if no photo uploaded
+   Implementation: QLabel with scaled QPixmap
+   Click Action: Open full-size photo viewer
+
+   Photo Processing:
+   ```python
+   # Load and scale photo to thumbnail
+   pixmap = QPixmap(teacher['photo_path'])
+   scaled = pixmap.scaled(50, 50, Qt.KeepAspectRatio,
+                          Qt.SmoothTransformation)
+
+   # Apply circular mask
+   rounded = QPixmap(50, 50)
+   rounded.fill(Qt.transparent)
+   painter = QPainter(rounded)
+   painter.setRenderHint(QPainter.Antialiasing)
+   path = QPainterPath()
+   path.addEllipse(0, 0, 50, 50)
+   painter.setClipPath(path)
+   painter.drawPixmap(0, 0, scaled)
+   painter.end()
+   ```
+
+3. NAME COLUMN
+   Header: "ناو / Name"
+   Width: 200px (expandable)
+   Alignment: Left
+   Content: Full teacher name (Kurdish/English characters)
+   Font: Semi-Bold, 14px
+   Sortable: Yes (alphabetical sort)
+   Searchable: Primary search field
+
+4. SUBJECT COLUMN
+   Header: "بابەت / Subject"
+   Width: 150px
+   Alignment: Left
+   Content: Teaching subject/specialty
+   Examples: "Guitar", "Piano", "Violin", "Singing", "Theory"
+   Sortable: Yes (alphabetical sort)
+   Searchable: Yes
+   Badge Style: Colored badge background for visual distinction
+
+5. PHONE COLUMN
+   Header: "ژمارە / Phone"
+   Width: 120px
+   Alignment: Center
+   Content: Phone number (formatted)
+   Format: 0770-123-4567 (dashed for readability)
+   Click Action: Copy to clipboard
+   Tooltip: "Click to copy"
+   Icon: 📱 prefix
+
+6. HOURLY RATE COLUMN
+   Header: "نرخ / Rate"
+   Width: 100px
+   Alignment: Right
+   Content: Hourly rate in IQD
+   Format: "25,000 IQD" (comma-separated thousands)
+   Sortable: Yes (numeric sort)
+   Color Coding:
+   - Green: Rate >= 30,000 IQD
+   - Yellow: Rate 25,000-29,999 IQD
+   - White: Rate < 25,000 IQD
+
+7. ACTIONS COLUMN
+   Header: "کردارەکان / Actions"
+   Width: 100px (fixed)
+   Alignment: Center
+   Content: Action buttons
+
+   BUTTON SET:
+   - ✏️ Edit: Opens edit teacher dialog
+     Tooltip: "Edit teacher information"
+     Shortcut: Double-click row
+
+   - 🗑️ Delete: Confirms and deletes teacher
+     Tooltip: "Delete teacher"
+     Confirmation: Modal dialog with warning
+     Restriction: Cannot delete if teacher has classes
+
+   - 👁️ View: Opens detailed teacher profile (optional)
+     Tooltip: "View full profile"
+
+TABLE FEATURES:
+
+SEARCH FUNCTIONALITY:
+Component: QLineEdit with search icon
+Placeholder: "گەڕان بە ناو، ژمارە، یان بابەت..." (Search by name, phone, subject)
+Position: Top-right of table
+Search Mode: Real-time filtering (updates as user types)
+Search Fields: Name, phone, subject (multi-field search)
+
+Implementation:
+```python
+def filter_table(self, search_text):
+    for row in range(self.table.rowCount()):
+        match = False
+        # Search across name, phone, subject columns
+        for col in [2, 3, 4]:  # Name, Subject, Phone column indexes
+            item = self.table.item(row, col)
+            if item and search_text.lower() in item.text().lower():
+                match = True
+                break
+        self.table.setRowHidden(row, not match)
+```
+
+SORTING:
+- Click Column Header: Sort ascending/descending
+- Sort Indicators: Arrow icons showing sort direction
+- Multi-Column Sort: Shift+Click for secondary sort (future enhancement)
+- Default Sort: By name (alphabetical ascending)
+
+SELECTION:
+- Single Selection: Click row to select
+- Selection Highlight: Purple background with white text
+- Keyboard Navigation: Arrow keys navigate, Enter to edit
+- Context Menu: Right-click for additional options
+
+ROW STYLING:
+- Alternate Row Colors: Subtle color alternation for readability
+- Hover State: Slight background color change on mouse over
+- Selected State: Prominent highlight color
+- Focus State: Subtle border around focused row
+
+PAGINATION:
+For large datasets (future enhancement):
+- Items Per Page: 50 teachers per page
+- Page Navigation: Previous/Next buttons
+- Page Selector: Jump to specific page
+- Total Count Display: "Showing 1-50 of 150 teachers"
+
+ADD TEACHER BUTTON:
+
+Position: Top-right corner next to search box
+Icon: ➕ (Plus sign)
+Label: "زیادکردنی مامۆستا" (Add Teacher)
+Color: Success Green background
+Size: 40px height
+Click Action: Opens Add Teacher Dialog
+
+Keyboard Shortcut: Ctrl+N (New Teacher)
+
+TEACHER DIALOG (ADD/EDIT):
+
+The teacher dialog provides comprehensive form for creating or editing teacher
+profiles. Implementation: ui/dialogs/teacher_dialog.py
+
+DIALOG STRUCTURE:
+
+┌───────────────────────────────────────────────────────────────┐
+│  ➕ زیادکردنی مامۆستا / Add Teacher                    ✖     │
+├───────────────────────────────────────────────────────────────┤
+│                                                               │
+│  📷 [Photo Preview]        [📁 Choose Photo]                 │
+│                                                               │
+│  ناو / Name: *                                               │
+│  [_____________________________]                             │
+│                                                               │
+│  بابەت / Subject:                                            │
+│  [_____________________________]                             │
+│                                                               │
+│  ژمارەی مۆبایل / Phone: *                                    │
+│  [_____________________________]                             │
+│                                                               │
+│  ئیمەیڵ / Email:                                             │
+│  [_____________________________]                             │
+│                                                               │
+│  نرخی کاتژمێرێک / Hourly Rate: *                            │
+│  [_____________________________] IQD                         │
+│                                                               │
+│  PIN کۆد / PIN Code: *                                       │
+│  [____] (4 digits)    [🎲 Generate Random]                  │
+│                                                               │
+│  ──────────────────────────────────────────────────           │
+│                                                               │
+│                    [Cancel] [Save ✅]                         │
+└───────────────────────────────────────────────────────────────┘
+
+FORM FIELDS:
+
+1. PHOTO UPLOAD
+   Type: Image selector with preview
+   Size: 150x150px preview
+   Accepted Formats: JPG, PNG, JPEG
+   Max File Size: 5MB
+   Storage: Saved to uploads/photos/ directory
+   Filename: teacher_{id}_{timestamp}.{ext}
+
+   Features:
+   - Drag and drop support
+   - File browser button
+   - Preview with auto-scaling
+   - Remove photo option
+   - Default avatar if no photo
+
+2. NAME FIELD
+   Type: QLineEdit
+   Label: "ناو / Name"
+   Required: Yes (marked with *)
+   Validation:
+   - Minimum 2 characters
+   - Maximum 100 characters
+   - Accepts Kurdish, English, Arabic characters
+   - No special characters except spaces, hyphens
+   Error Message: "تکایە ناوی تەواو بنووسە" (Please enter full name)
+
+3. SUBJECT FIELD
+   Type: QComboBox (Editable) or QLineEdit
+   Label: "بابەت / Subject"
+   Required: No (optional)
+   Predefined Options:
+   - Guitar (گیتار)
+   - Piano (پیانۆ)
+   - Violin (ڤایۆلین)
+   - Singing (گۆرانی)
+   - Drums (تەبڵە)
+   - Music Theory (تیۆری مۆسیقا)
+   - Other (Custom entry)
+
+   Features:
+   - Type-ahead suggestion
+   - Custom value entry
+   - Recently used subjects appear first
+
+4. PHONE FIELD
+   Type: QLineEdit with input mask
+   Label: "ژمارەی مۆبایل / Phone"
+   Required: Yes
+   Uniqueness: Must be unique (database constraint check)
+   Format: Iraqi phone number format
+   Input Mask: 0000-000-0000 or 07XX-XXX-XXXX
+   Validation:
+   - Starts with 07 (Iraqi mobile prefix)
+   - Exactly 11 digits
+   - Numeric only
+   Error Messages:
+   - "ژمارە پێویستە" (Phone number required)
+   - "ژمارەکە پێشتر تۆمارکراوە" (Phone already registered)
+   - "ژمارەیەکی دروست بنووسە" (Enter valid number)
+
+5. EMAIL FIELD
+   Type: QLineEdit
+   Label: "ئیمەیڵ / Email"
+   Required: No (optional)
+   Validation: Email format (regex pattern)
+   Pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
+   Error Message: "ئیمەیڵێکی دروست بنووسە" (Enter valid email)
+
+   Uses:
+   - Email notifications
+   - Password reset (future feature)
+   - Invoice delivery
+
+6. HOURLY RATE FIELD
+   Type: QSpinBox
+   Label: "نرخی کاتژمێرێک / Hourly Rate"
+   Required: Yes
+   Default Value: 25,000 IQD (from config)
+   Minimum: 10,000 IQD
+   Maximum: 100,000 IQD
+   Step: 1,000 IQD (increment/decrement by 1,000)
+   Suffix: " IQD"
+   Format: Comma-separated thousands
+
+   Quick Values:
+   - Buttons for common rates: 20K, 25K, 30K, 35K, 40K
+
+7. PIN CODE FIELD
+   Type: QLineEdit with password mask
+   Label: "PIN کۆد / PIN Code"
+   Required: Yes
+   Length: Exactly 4 digits
+   Input Mask: 0000 (four numeric digits)
+   Echo Mode: Password (shows dots: ••••)
+   Show/Hide Toggle: Eye icon to reveal/hide
+
+   Validation:
+   - Exactly 4 numeric digits
+   - Not sequential (e.g., 1234, 4321)
+   - Not repeated (e.g., 1111, 2222)
+   - Not common PINs (0000, 1234, etc.)
+
+   Generate Button:
+   - Generates secure random 4-digit PIN
+   - Displays temporarily for copying
+   - Icon: 🎲 (Dice for randomness)
+
+   Security:
+   - Hashed using bcrypt before storage
+   - Never stored in plaintext
+   - Automatically salted
+
+FORM VALIDATION:
+
+Real-time Validation:
+- Field-level validation on blur (focus loss)
+- Visual feedback: Red border for errors, green for valid
+- Error messages below fields
+- Submit button disabled until form valid
+
+Validation Rules Summary:
+```python
+validations = {
+    'name': {
+        'required': True,
+        'min_length': 2,
+        'max_length': 100,
+        'pattern': r'^[\u0600-\u06FFa-zA-Z\s-]+$'  # Kurdish, English, spaces
+    },
+    'phone': {
+        'required': True,
+        'unique': True,
+        'pattern': r'^07[0-9]{9}$',  # Iraqi mobile format
+        'length': 11
+    },
+    'email': {
+        'required': False,
+        'pattern': r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    },
+    'hourly_rate': {
+        'required': True,
+        'min': 10000,
+        'max': 100000,
+        'type': 'integer'
+    },
+    'pin': {
+        'required': True,
+        'length': 4,
+        'pattern': r'^[0-9]{4}$',
+        'not_sequential': True,
+        'not_repeated': True
+    }
+}
+```
+
+FORM ACTIONS:
+
+SAVE BUTTON:
+- Label: "پاشەکەوتکردن / Save ✅"
+- Color: Success Green
+- Enabled: Only when form is valid
+- Click Action:
+  1. Re-validate all fields
+  2. Hash PIN code with bcrypt
+  3. Prepare data dictionary
+  4. Insert to database (or update if editing)
+  5. Broadcast WebSocket event (teacher_added/teacher_updated)
+  6. Show success notification
+  7. Close dialog
+  8. Refresh teachers table
+
+Keyboard Shortcut: Ctrl+S or Enter (when focused)
+
+CANCEL BUTTON:
+- Label: "پاشگەزبوونەوە / Cancel"
+- Color: Neutral Gray
+- Click Action:
+  1. Check for unsaved changes
+  2. Confirm discard if changes exist
+  3. Close dialog without saving
+
+Keyboard Shortcut: Escape key
+
+EDIT MODE DIFFERENCES:
+
+When editing existing teacher (vs. adding new):
+- Dialog Title: "گۆڕینی زانیاری / Edit Teacher"
+- Pre-filled Fields: All existing data loaded
+- Photo: Existing photo displayed
+- Phone: Unique validation excludes current teacher
+- PIN: Optional change (leave blank to keep existing)
+- Save Button: "نوێکردنەوە / Update" instead of "Save"
+
+DELETE CONFIRMATION:
+
+When deleting teacher from table:
+
+CONFIRMATION DIALOG:
+```
+┌──────────────────────────────────────────┐
+│  ⚠️ Warning                              │
+├──────────────────────────────────────────┤
+│                                          │
+│  Are you sure you want to delete:       │
+│                                          │
+│  👨‍🏫 Ahmed Hassan                         │
+│  📱 0770-123-4567                        │
+│                                          │
+│  ⚠️ This action cannot be undone!       │
+│                                          │
+│  Note: Teacher has 5 scheduled classes   │
+│  Please cancel classes before deleting.  │
+│                                          │
+│     [Cancel]  [Delete ❌]                │
+└──────────────────────────────────────────┘
+```
+
+Deletion Restrictions:
+- Cannot delete if teacher has any classes (scheduled, completed, cancelled)
+- Must first reassign or delete all associated classes
+- Prevents orphaned records and data integrity issues
+
+REAL-TIME UPDATES:
+
+When another user (web, another desktop instance) adds/edits/deletes teacher:
+1. WebSocket message received
+2. Signal emitted to Teachers Tab
+3. Table automatically refreshed
+4. New/updated row highlighted briefly
+5. Notification shown: "مامۆستایەک زیادکرا" (Teacher added)
+
+
+3.1.6 Schedule Tab - Calendar and Class Management
+
+PURPOSE:
+Visualize and manage class schedules with daily calendar view, conflict detection,
+and booking interface.
+
+LAYOUT STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  📅 SCHEDULE                         📆 Date: [2024-01-15 ▼]  ➕ Book  │
+├─────────────────────────────────────────────────────────────────────────┤
+│  Time  │ Class Information          │ Teacher         │ Status  │ ... │
+├────────┼────────────────────────────┼─────────────────┼─────────┼─────┤
+│ 08:00  │ ████████████░░░░░░░░░░░░░░ │ Ahmed Hassan    │ ✅ Scheduled│
+│ 09:00  │ ░░░░░░░░░░░░░░░░░░░░░░░░░░ │ (Available)     │ -       │   │
+│ 10:00  │ ████████████████████░░░░░░ │ Sara Mahmoud    │ ✅ Scheduled│
+│ 11:00  │ ░░░░░░░░░░░░░░░░░░░░░░░░░░ │ (Available)     │ -       │   │
+│ 12:00  │ ████████████░░░░░░░░░░░░░░ │ Kawa Ali        │ ✅ Scheduled│
+│ ...    │ ...                        │ ...             │ ...     │ ...│
+│ 19:00  │ ████████████████░░░░░░░░░░ │ Ahmed Hassan    │ ✅ Scheduled│
+│ 20:00  │ ░░░░░░░░░░░░░░░░░░░░░░░░░░ │ (Available)     │ -       │   │
+└─────┴────────────────────────────┴─────────────────┴─────────┴─────┘
+│           Showing 8 classes for 2024-01-15                             │
+└────────────────────────────────────────────────────────────────────────┘
+
+CALENDAR VIEW:
+
+DATE SELECTOR:
+Component: QDateEdit
+Position: Top-center of tab
+Default: Current date (today)
+Format: YYYY-MM-DD (e.g., 2024-01-15)
+Calendar Popup: Visual calendar for date selection
+
+Navigation:
+- Previous Day: ◀ button or Left arrow key
+- Next Day: ▶ button or Right arrow key
+- Today: Quick button to jump to current date
+- Date Picker: Click to open calendar popup
+
+Kurdish Date Display: Shows Kurdish day name
+"یەکشەممە، ١٥ی کانوونی دووەمی ٢٠٢٤"
+(Sunday, 15th January 2024)
+
+TIMELINE VIEW:
+
+Time Range: 08:00 - 20:00 (8 AM - 8 PM)
+Interval: 1 hour rows
+Row Height: 60px
+
+TIME COLUMN:
+- Width: 80px (fixed)
+- Format: 24-hour (HH:MM)
+- Alignment: Right
+- Font: Mono-spaced for alignment
+- Current Time Indicator: Highlighted row if viewing today
+
+CLASS VISUALIZATION:
+
+SCHEDULED CLASS BAR:
+Visual block representation of class duration:
+
+Properties:
+- Width: Proportional to duration (1 hour = full width)
+- Height: 50px (fills row height)
+- Color: Teacher-specific color (auto-assigned)
+- Border: 2px solid darker shade
+- Border Radius: 8px (rounded corners)
+- Shadow: Subtle shadow for depth
+
+Content Display:
+```
+┌──────────────────────────────┐
+│ ⏰ 14:00 - 16:00 (2h)        │
+│ 👨‍🏫 Ahmed Hassan             │
+│ 💰 50,000 IQD                │
+│ ✅ Scheduled                  │
+└──────────────────────────────┘
+```
+
+Color Coding by Status:
+- Scheduled: Green (#10B981)
+- Completed: Blue (#3B82F6)
+- Cancelled: Red (#EF4444) with strikethrough
+- Pending: Yellow (#F59E0B)
+
+EMPTY SLOT:
+Displayed for available time slots:
+- Background: Transparent or very light gray
+- Border: Dashed border indicating availability
+- Hover: Highlights with "+  Add Class" text
+- Click: Opens class booking dialog pre-filled with time
+
+OVERLAPPING CLASSES DETECTION:
+
+Visual Conflict Indicator:
+When multiple teachers have classes at same time:
+- Split row vertically
+- Each teacher's class shown in separate section
+- Warning if conflict exists (same teacher, overlapping times)
+
+Example (3 simultaneous classes):
+```
+│ 14:00 │ Teacher 1 [██████] │ Teacher 2 [██████] │ Teacher 3 [██████] │
+```
+
+Conflict Warning (same teacher overlap):
+```
+│ 14:00 │ ⚠️ CONFLICT: Ahmed Hassan (14:00-16:00 AND 15:00-17:00)
+```
+
+CLASS INFORMATION POPUP:
+
+Click on class bar opens detailed popup:
+
+┌────────────────────────────────────────┐
+│  Class Details                    ✖   │
+├────────────────────────────────────────┤
+│  📅 Date: 2024-01-15 (یەکشەممە)       │
+│  ⏰ Time: 14:00 - 16:00                │
+│  ⌛ Duration: 2.0 hours                │
+│                                        │
+│  👨‍🏫 Teacher: Ahmed Hassan             │
+│  📱 Phone: 0770-123-4567               │
+│  💰 Rate: 25,000 IQD/hour              │
+│  💵 Total Fee: 50,000 IQD              │
+│                                        │
+│  📊 Status: Scheduled ✅                │
+│  🔖 Booked By: Admin Panel             │
+│  📝 Notes: Regular weekly class        │
+│                                        │
+│  [Edit ✏️]  [Cancel ❌]  [Close]       │
+└────────────────────────────────────────┘
+
+Actions:
+- Edit: Opens class edit dialog
+- Cancel: Cancels class with confirmation
+- Close: Closes popup
+
+BOOK CLASS BUTTON:
+
+Position: Top-right corner
+Icon: ➕ (Plus sign)
+Label: "تۆماری وانە" (Book Class)
+Color: Primary Purple
+Keyboard Shortcut: Ctrl+B
+
+Action: Opens Class Booking Dialog
+
+CLASS BOOKING DIALOG:
+
+Implementation: ui/dialogs/class_dialog.py
+
+DIALOG STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────┐
+│  📅 تۆماری وانە / Book Class                          ✖   │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  مامۆستا / Teacher: *                                      │
+│  [▼ Select Teacher________________________]                │
+│                                                             │
+│  بەروار / Date: *                                          │
+│  [📆 2024-01-15_____]                                       │
+│                                                             │
+│  کاتی دەستپێک / Start Time: *                             │
+│  [⏰ 14:00__________]                                       │
+│                                                             │
+│  کاتی کۆتایی / End Time: *                                │
+│  [⏰ 16:00__________]                                       │
+│                                                             │
+│  ⏱️ Duration: 2.0 hours                                    │
+│  💰 Fee: 50,000 IQD (25,000 × 2)                           │
+│                                                             │
+│  ✅ No conflicts detected                                   │
+│                                                             │
+│  تێبینی / Notes: (Optional)                               │
+│  [_____________________________________]                   │
+│  [_____________________________________]                   │
+│                                                             │
+│                    [Cancel] [Book ✅]                       │
+└─────────────────────────────────────────────────────────────┘
+
+FORM FIELDS:
+
+1. TEACHER SELECTOR
+   Type: QComboBox (Dropdown)
+   Label: "مامۆستا / Teacher"
+   Required: Yes
+
+   Display Format: "Name - Subject (Phone)"
+   Example: "Ahmed Hassan - Guitar (0770-123-4567)"
+
+   Sort Order: Alphabetical by name
+   Search: Type-ahead filtering
+   Empty Text: "مامۆستایەک هەڵبژێرە..." (Select a teacher)
+
+2. DATE PICKER
+   Type: QDateEdit with calendar popup
+   Label: "بەروار / Date"
+   Required: Yes
+   Default: Selected date from calendar view (or today)
+   Minimum Date: Today (cannot book in past)
+   Maximum Date: 1 year in future
+   Disabled Dates: Past dates grayed out
+
+3. START TIME
+   Type: QTimeEdit
+   Label: "کاتی دەستپێک / Start Time"
+   Required: Yes
+   Format: HH:MM (24-hour)
+   Interval: 15-minute increments
+   Range: 08:00 - 19:45 (cannot start at/after 20:00)
+   Quick Buttons: Common start times (08:00, 10:00, 14:00, 16:00)
+
+4. END TIME
+   Type: QTimeEdit
+   Label: "کاتی کۆتایی / End Time"
+   Required: Yes
+   Format: HH:MM (24-hour)
+   Interval: 15-minute increments
+   Range: Start time + 15 minutes to 20:00
+   Constraint: Must be after start time
+   Auto-adjust: If start time changes, adjust end time accordingly
+
+5. DURATION DISPLAY
+   Type: QLabel (Read-only calculated field)
+   Label: "⏱️ Duration:"
+   Calculation: (end_time - start_time) in decimal hours
+   Format: "X.X hours"
+   Examples: "1.5 hours", "2.0 hours", "3.25 hours"
+   Real-time Update: Recalculates on time change
+
+6. FEE DISPLAY
+   Type: QLabel (Read-only calculated field)
+   Label: "💰 Fee:"
+   Calculation: duration × teacher.hourly_rate
+   Format: "XXX,XXX IQD (rate × duration)"
+   Example: "50,000 IQD (25,000 × 2)"
+   Real-time Update: Recalculates on teacher/time change
+
+7. CONFLICT DETECTION
+   Type: QLabel (Dynamic status indicator)
+   Display: Real-time conflict checking
+
+   States:
+   ✅ "No conflicts detected" (Green)
+      - No overlapping classes for any teacher at selected time
+
+   ⚠️ "Warning: Studio busy at this time" (Yellow)
+      - Other teachers have classes, but selected teacher is free
+
+   ❌ "Conflict: Teacher already booked" (Red)
+      - Selected teacher has overlapping class
+      - Shows conflicting class details
+      - Book button disabled
+
+   ❌ "Conflict: Outside business hours" (Red)
+      - Time outside 08:00-20:00 range
+      - Book button disabled
+
+   Conflict Check Implementation:
+   ```python
+   def check_conflict(self, teacher_id, date, start, end):
+       # Check global conflicts (any teacher)
+       all_conflicts = SchedulerService.check_conflict(
+           teacher_id, date, start, end, check_global=True
+       )
+
+       # Check business hours
+       if start_hour < 8 or end_hour > 20:
+           return {'conflict': True, 'message': 'Outside business hours'}
+
+       return all_conflicts
+   ```
+
+8. NOTES FIELD
+   Type: QTextEdit (Multi-line text)
+   Label: "تێبینی / Notes"
+   Required: No (optional)
+   Max Length: 500 characters
+   Placeholder: "Any additional notes or comments..."
+   Use Cases:
+   - Special instructions
+   - Student name
+   - Lesson topic
+   - Equipment requirements
+
+BOOKING VALIDATION:
+
+Validation Checks (performed on form change and submit):
+
+1. Teacher Selection: Must select a teacher
+2. Date Validation: Must be today or future date
+3. Time Validation:
+   - Start < End
+   - Both within business hours (08:00-20:00)
+   - Minimum duration: 15 minutes
+   - Maximum duration: 12 hours (sanity check)
+4. Conflict Check:
+   - No overlapping classes for selected teacher
+   - Global conflict check across all teachers (warning only)
+5. Rate Availability: Selected teacher must have hourly rate defined
+
+Error Handling:
+- Invalid fields: Red border highlight
+- Error messages: Displayed below field
+- Submit button: Disabled until all validations pass
+- Tooltip: Hover over disabled button shows reason
+
+BOOKING SUCCESS:
+
+Upon successful booking:
+1. Insert class record to database
+2. Broadcast WebSocket event (class_added)
+3. Send notifications (web, email, Telegram)
+4. Close dialog
+5. Refresh schedule view
+6. Show success notification: "✅ وانەکە بە سەرکەوتوویی تۆمارکرا!"
+7. Highlight new class in schedule with brief animation
+
+LIVE UPDATES:
+
+Schedule tab refreshes automatically:
+- Timer: Every 3 seconds (configurable)
+- WebSocket: Immediate update on class_added/cancelled events
+- Manual: Refresh button in toolbar
+
+Auto-refresh Implementation:
+```python
+# In schedule_tab.py
+self.refresh_timer = QTimer()
+self.refresh_timer.timeout.connect(self.load_schedule)
+self.refresh_timer.start(3000)  # 3 seconds
+```
+
+Benefits:
+- Always shows current state
+- Multiple users can book simultaneously
+- Prevents conflicts in real-time
+- Live awareness of studio activity
+
+
+3.1.7 Finance Tab - Financial Management
+
+PURPOSE:
+Track payments, calculate balances, view debts, and generate invoices for
+financial accountability and teacher payment management.
+
+LAYOUT STRUCTURE:
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  💰 FINANCE                                      💵 Record Payment      │
+├─────────────────────────────────────────────────────────────────────────┤
+│  Teacher       │ Total Fees │ Total Paid │ Balance │ Actions            │
+├────────────────┼────────────┼────────────┼─────────┼────────────────────┤
+│ Ahmed Hassan   │ 500,000    │ 300,000    │ 200,000 │ 💵 Pay │ 📄 Invoice│
+│ Sara Mahmoud   │ 750,000    │ 750,000    │ 0       │ 💵 Pay │ 📄 Invoice│
+│ Kawa Ali       │ 400,000    │ 250,000    │ 150,000 │ 💵 Pay │ 📄 Invoice│
+│ ...            │ ...        │ ...        │ ...     │ ...               │
+└────────────────┴────────────┴────────────┴─────────┴────────────────────┘
+
+(Detailed implementation continuing with Finance Tab, Telegram Tab, Notifications Tab, Settings Dialog, and WebSocket Integration...)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                              TO BE CONTINUED
+═══════════════════════════════════════════════════════════════════════════════
+
+This document provides comprehensive implementation details for the Desktop
+Application's Dashboard, Teachers, Schedule, and beginning of Finance tabs.
+The implementation documentation demonstrates the sophisticated architecture,
+modern UI design, and comprehensive feature set of the PyQt6-based administrative
+interface.
